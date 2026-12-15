@@ -1,13 +1,21 @@
 # Python
 __pycache__/
-*.py[cod]
-.venv/
-venv/
-env/
+*.pyc
+
+# Entornos y compilación (CREAR PROGRAMA.bat)
+codigo/.entorno/
+.entorno/
+codigo/.build/
 build/
 dist/
-*.egg-info/
-.pytest_cache/
-.mypy_cache/
-*.spec.bak
-.env
+
+# Programa creado y datos del usuario
+CS2 Aim Coach/
+Datos/
+*.dem
+*.dem.zst
+*.dem.gz
+
+# Windows
+Thumbs.db
+desktop.ini

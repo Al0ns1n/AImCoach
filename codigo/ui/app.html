@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CS2 Aim Coach</title>
+<style>
+@font-face{font-family:'Barlow';font-weight:400;src:url(../aimcoach/assets/barlow-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-weight:500;src:url(../aimcoach/assets/barlow-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-weight:600;src:url(../aimcoach/assets/barlow-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-weight:700;src:url(../aimcoach/assets/barlow-latin-700-normal.woff2) format('woff2')}
+:root{--bg:#121212;--s1:#161616;--s2:#1B1B1B;--s3:#262626;--line:#222;--line2:#2A2A2A;--text:#F2F2F2;--muted:#8A8A8A;--sub:#B5B5B5;--dim:#6E6E6E;
+--acc:#1FCB6A;--crit:#FF5C5C;--warn:#FFB020;--ok:#1FCB6A;--blue:#4EA1FF;--ui:"Barlow",system-ui,"Segoe UI",sans-serif;--hud:var(--ui)}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.45 var(--ui);display:grid;grid-template-columns:290px 1fr;overflow:hidden;user-select:none}
+.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}.ico.sm{width:16px;height:16px}
+button{font:inherit;color:inherit}
+.btn{all:unset;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:14px;height:38px;padding:0 16px;border:1px solid #333;border-radius:4px;color:var(--text);transition:border-color .15s,background .15s}
+.btn:hover{border-color:var(--acc)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#0E0E0E}
+.btn.primary:hover{background:#5BE596;border-color:#5BE596}
+.btn[disabled]{opacity:.35;pointer-events:none}
+.btn.ghost{border-color:transparent;color:var(--muted)}.btn.ghost:hover{color:var(--text)}
+.btn:focus-visible,.pl:focus-visible,.row:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+aside{background:var(--s1);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.brand{display:flex;gap:12px;align-items:center;padding:20px 20px 18px}
+.logo{width:36px;height:36px;flex:none}.logo svg{width:100%;height:100%;display:block}
+.brand b{font-size:19px;font-weight:700;line-height:1.1;display:block}
+.brand span{font-size:13px;color:var(--dim)}
+.newbtn{margin:0 16px 8px}.newbtn .btn{width:100%;box-sizing:border-box}
+.hhead{display:flex;justify-content:space-between;align-items:baseline;padding:18px 20px 8px;border-top:1px solid var(--line);margin-top:10px}
+.hhead h3{margin:0;font-size:14px;font-weight:600;color:var(--muted)}
+.hhead span{color:var(--dim);font-size:13px}
+.hist{overflow-y:auto;padding:0 8px 16px;flex:1}
+.hcard{position:relative;padding:12px 46px 12px 14px;border-radius:4px;cursor:pointer;border-bottom:1px solid var(--line)}
+.hcard:hover{background:#1C1C1C}
+.hcard:before{content:"";position:absolute;left:4px;top:14px;bottom:14px;width:2px;border-radius:1px;background:#3A3A3A}
+.hcard.win:before{background:var(--ok)}.hcard.loss:before{background:var(--crit)}
+.hcard .hp{display:flex;justify-content:space-between;gap:8px}
+.hcard .hm{font-weight:600;font-size:16px;text-transform:capitalize}
+.hcard .hd{color:var(--dim);font-size:12.5px;white-space:nowrap;margin-right:4px}
+.hcard .hs{color:var(--muted);font-size:13px;margin-top:1px}
+.hcard .ht{margin-top:6px;font-size:12.5px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.lv{width:7px;height:7px;border-radius:50%;flex:none}.lv.alta{background:var(--crit)}.lv.media{background:var(--warn)}.lv.baja{background:var(--blue)}
+.hgr{position:absolute;right:10px;top:12px;width:28px;height:28px;display:grid;place-items:center;font-weight:700;font-size:15px;border:2px solid;border-radius:50%}
+.hcats{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:8px}
+.hcats span{height:3px;background:var(--s3);position:relative;border-radius:2px;overflow:hidden}.hcats i{position:absolute;inset:0 auto 0 0}
+.hcard .hx{position:absolute;right:8px;bottom:8px;display:none;gap:2px}.hcard:hover .hx{display:flex}
+.hx button{all:unset;cursor:pointer;color:var(--dim);padding:3px}.hx button:hover{color:var(--text)}
+.hempty{color:var(--dim);font-size:13.5px;padding:6px 12px;line-height:1.6}
+.foot{padding:12px 20px;border-top:1px solid var(--line);color:var(--dim);font-size:12.5px}
+
+main{overflow-y:auto;position:relative;min-height:0}
+.inner{max-width:940px;margin:0 auto;padding:32px 40px 60px;position:relative}
+.steps{display:flex;gap:24px;margin-bottom:34px;border-bottom:1px solid var(--line)}
+.step{display:flex;align-items:center;gap:8px;padding:0 0 14px;margin-bottom:-1px;border-bottom:2px solid transparent;color:var(--dim);font-weight:600}
+.step .n{font-size:12px;width:22px;height:22px;display:grid;place-items:center;border:1px solid #333;border-radius:50%}
+.step b{font-weight:600;font-size:15px}
+.step.on{color:var(--text);border-color:var(--acc)}.step.on .n{background:var(--acc);color:#0E0E0E;border-color:var(--acc)}
+.step.done{color:var(--muted)}.step.done .n{border-color:var(--acc);color:var(--acc)}
+.kicker{display:none}
+h1{font-size:32px;font-weight:700;line-height:1.15;margin:0 0 6px}
+.lead{color:var(--muted);margin:0 0 24px;max-width:620px}
+.screen{display:none}.screen.on{display:block}
+
+.drop{position:relative;border:1px dashed #3A3A3A;border-radius:6px;background:var(--s1);padding:40px 24px;text-align:center;transition:.15s}
+.drop.over{border-color:var(--acc);background:rgba(31,203,106,.06)}
+.drop .big{width:40px;height:40px;margin:0 auto 12px;color:var(--acc)}
+.drop h2{font-size:20px;font-weight:600;margin:0}
+.drop p{color:var(--muted);margin:4px 0 18px}
+.corner{display:none}
+.sel{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0}
+.chip{display:inline-flex;align-items:center;gap:8px;border:1px solid #333;border-radius:16px;padding:5px 8px 5px 12px;font-size:13.5px}
+.chip .ico{color:var(--acc)}.chip small{color:var(--dim)}
+.chip button{all:unset;cursor:pointer;color:var(--dim);display:grid}.chip button:hover{color:var(--crit)}
+.sech{display:flex;justify-content:space-between;align-items:baseline;margin:34px 0 8px}
+.sech h3{margin:0;font-size:17px;font-weight:600}
+.sech span{color:var(--dim);font-size:13px}
+.list{border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:24px minmax(0,1fr) 130px 90px 70px;gap:14px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.row:hover{background:#171717}
+.row .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row .meta{color:var(--muted);font-size:13px}.row .r{text-align:right}
+.box{width:18px;height:18px;border:1.5px solid #4A4A4A;border-radius:3px;display:grid;place-items:center}
+.row .box svg{opacity:0}.row.on .box svg{opacity:1}.row.on .box{background:var(--acc);border-color:var(--acc);color:#0E0E0E}
+.src{font-size:12px;color:var(--muted)}
+.actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:28px}
+.actions .info{color:var(--muted);font-size:14px}
+.muted{color:var(--muted)}.dim{color:var(--dim)}
+.loading{display:flex;gap:10px;align-items:center;color:var(--muted);padding:14px 4px}
+.spin{width:16px;height:16px;border:2px solid #333;border-top-color:var(--acc);border-radius:50%;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+
+.mapsline{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.mapchip{font-weight:600;font-size:14px;text-transform:capitalize;padding:4px 12px;background:var(--s3);border-radius:4px}
+.players{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.pl{all:unset;cursor:pointer;display:flex;gap:12px;align-items:center;padding:12px;border:1px solid var(--line2);border-radius:6px;position:relative}
+.pl:hover{border-color:#444}
+.pl.on{border-color:var(--acc)}
+.pl .av{width:36px;height:36px;display:grid;place-items:center;background:var(--s3);border-radius:4px;font-weight:700;font-size:17px;color:var(--muted);flex:none}
+.pl.on .av{background:var(--acc);color:#0E0E0E}
+.pl .pn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl .pt{font-size:12.5px;color:var(--dim)}.pl .pt.all{color:var(--acc)}
+.pl.faded{opacity:.5}
+.vid{border-top:1px solid var(--line);padding:14px 0 0}
+.vid .vr{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.vid input{background:var(--s1);border:1px solid #333;border-radius:4px;color:var(--text);padding:8px 12px;font:600 15px var(--ui);width:110px;user-select:text}
+.vid input:focus{outline:none;border-color:var(--acc)}
+
+.prog{display:flex;flex-direction:column;align-items:center;text-align:center;padding:40px 0}
+.ringw{position:relative;width:200px;height:200px}
+.ringw svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ringw .pct{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;font-size:52px}
+.ringw .pct small{font-size:22px;color:var(--muted)}
+.ticks{display:none}
+.prog .msg{font-size:20px;font-weight:600;margin-top:20px}
+.prog .sub{color:var(--dim);margin-top:2px;font-size:14px}
+.err{border-left:3px solid var(--crit);background:rgba(255,92,92,.06);padding:14px 16px;color:#FFB4B4;margin-top:18px;user-select:text;text-align:left;border-radius:0 4px 4px 0}
+.tips{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:48px;width:100%;border-top:1px solid var(--line);padding-top:22px}
+.tip{text-align:left}
+.tip b{font-weight:600;font-size:15px}.tip p{margin:4px 0 0;color:var(--muted);font-size:13.5px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0C0C0C;border:1px solid #333;border-radius:4px;padding:10px 16px;display:none;z-index:9}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:3s}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-cross" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+<symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="1"/><path d="M16 10l5-3v10l-5-3"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+</defs></svg>
+
+<aside>
+  <div class="brand"><div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h15.5L22 6.5V22H2z" fill="#1FCB6A"/><g stroke="#0E0E0E" stroke-width="1.9" fill="none"><circle cx="12" cy="12" r="5.6"/><path d="M12 4v4.2M12 15.8V20M4 12h4.2M15.8 12H20"/></g><circle cx="12" cy="12" r="1.1" fill="#0E0E0E"/></svg></div><div><b>CS2 Aim Coach</b><span>Aim, movimiento y decisiones</span></div></div>
+  <div class="newbtn"><button class="btn primary" id="newBtn"><svg class="ico sm"><use href="#i-plus"/></svg>Nuevo análisis</button></div>
+  <div class="hhead"><h3>Historial</h3><span id="hcount"></span></div>
+  <div class="hist" id="hist"></div>
+  <div class="foot" id="foot">v1.0</div>
+</aside>
+
+<main><div class="inner">
+  <div class="steps" id="steps">
+    <div class="step" data-s="1"><span class="n">1</span><b>Demos</b></div>
+    <div class="step" data-s="2"><span class="n">2</span><b>Jugador</b></div>
+    <div class="step" data-s="3"><span class="n">3</span><b>Análisis</b></div>
+  </div>
+
+  <!-- 1. DEMOS -->
+  <section class="screen" id="s1">
+    <div class="kicker">Paso 1</div>
+    <h1>¿Qué partidas analizamos?</h1>
+    <p class="lead">Añade una o varias demos. Con 3–5 partidas el diagnóstico es mucho más fiable. Valen las de Premier y matchmaking (.dem) y las de FACEIT (.dem.zst / .dem.gz).</p>
+    <div class="drop" id="drop">
+      <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
+      <svg class="ico big"><use href="#i-upload"/></svg>
+      <h2>Arrastra tus demos aquí</h2>
+      <p>o búscalas en tu PC</p>
+      <button class="btn" id="pickBtn"><svg class="ico sm"><use href="#i-file"/></svg>Elegir archivos…</button>
+    </div>
+    <div class="sel" id="selChips"></div>
+    <div class="sech"><h3>Demos recientes en tu PC</h3><span>Carpeta de CS2 y Descargas. <a href="#" id="refresh" style="color:var(--acc)">Actualizar</a></span></div>
+    <div class="list" id="recent"><div class="loading"><span class="spin"></span>Buscando demos…</div></div>
+    <div class="actions"><span class="info" id="selInfo">Ninguna demo seleccionada</span>
+      <button class="btn primary" id="toPlayers" disabled>Continuar<svg class="ico sm"><use href="#i-arrow"/></svg></button></div>
+  </section>
+
+  <!-- 2. JUGADOR -->
+  <section class="screen" id="s2">
+    <div class="kicker">Paso 2</div>
+    <h1>¿Quién eres?</h1>
+    <p class="lead" id="s2lead">Elige tu nombre en la partida. Te lo recordaré para la próxima vez.</p>
+    <div class="mapsline" id="mapsline"></div>
+    <div id="playersBox"><div class="loading"><span class="spin"></span><span id="scanMsg">Leyendo jugadores…</span></div></div>
+    <div id="videoBox" style="display:none">
+      <div class="sech"><h3>Clips de vídeo <span class="dim" style="font-size:14px;font-weight:400">(opcional)</span></h3><span>Solo con una demo</span></div>
+      <div class="vid">
+        <div class="muted">Si grabaste la partida, corto un clip de cada fallo para que lo veas a cámara lenta dentro del informe.</div>
+        <div class="vr"><button class="btn" id="vidBtn"><svg class="ico sm"><use href="#i-video"/></svg>Elegir vídeo…</button>
+          <span id="vidName" class="dim">Ningún vídeo</span></div>
+        <div class="vr" id="syncRow" style="display:none"><span>Minuto del vídeo en el que haces tu <b>primera kill</b>:</span>
+          <input id="syncT" placeholder="mm:ss" maxlength="8"><span class="dim">Ej.: 03:21</span></div>
+      </div>
+    </div>
+    <div class="actions"><button class="btn ghost" id="back1">Atrás</button>
+      <button class="btn primary" id="analyze" disabled>Analizar mi partida</button></div>
+  </section>
+
+  <!-- 3. PROGRESO -->
+  <section class="screen" id="s3">
+    <div class="prog">
+      <div class="ringw"><svg viewBox="0 0 120 120">
+        <g class="ticks" id="ticks"></g>
+        <circle cx="60" cy="60" r="50" fill="none" stroke="#262626" stroke-width="6"/>
+        <circle id="ring" cx="60" cy="60" r="50" fill="none" stroke="#1FCB6A" stroke-width="6" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" style="transition:stroke-dashoffset .4s"/>
+      </svg><div class="pct"><span id="pct">0<small>%</small></span></div></div>
+      <div class="msg" id="pmsg">Empezando…</div>
+      <div class="sub" id="psub">Las demos grandes tardan entre 30 s y 1 min cada una.</div>
+      <div id="perr"></div>
+      <div class="tips">
+        <div class="tip"><b>Counter-strafe</b><p>Antes de disparar, pulsa la tecla contraria a la dirección en la que te mueves para frenar en seco.</p></div>
+        <div class="tip"><b>Trades</b><p>Juega a uno o dos segundos de un compañero: si cae, puedes devolver la kill mientras el rival está expuesto.</p></div>
+        <div class="tip"><b>Granadas</b><p>Antes de un duelo que puedes preparar, usa algo: una flash para ti o un molotov en la esquina.</p></div>
+      </div>
+    </div>
+  </section>
+</div></main>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const st={demos:[],recent:[],players:[],maps:[],steamid:null,name:null,video:null,last:null};
+let API=null;
+const size=b=>b>1e9?(b/1e9).toFixed(1)+' GB':(b/1e6).toFixed(0)+' MB';
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)}
+function screen(n){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id==='s'+n));
+  document.querySelectorAll('.step').forEach(s=>{const k=+s.dataset.s;s.classList.toggle('on',k===n);s.classList.toggle('done',k<n)})}
+
+/* ---------- historial ---------- */
+function renderHistory(h){
+  $('#hcount').textContent=h.length?h.length:'';
+  if(!h.length){$('#hist').innerHTML='<div class="hempty">Aquí aparecerán tus análisis. Cada informe se guarda en la carpeta <b>Datos</b>, junto al programa.</div>';return}
+  $('#hist').innerHTML=h.map((m,i)=>{const W=m.scores.reduce((a,s)=>a+s[0],0),L=m.scores.reduce((a,s)=>a+s[1],0);
+    const res=m.scores.length===1?(W>L?'win':L>W?'loss':''):'';const d=new Date(m.date);
+    const top=(m.top||[])[0];
+    const vals=m.cats?Object.values(m.cats).filter(x=>x!=null):[],ov=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
+    const gr=ov==null?'':ov>=85?'S':ov>=72?'A':ov>=58?'B':ov>=45?'C':'D',gc=ov==null?'#6E6E6E':ov>=70?'#1FCB6A':ov>=50?'#FFB020':'#FF5C5C';
+    return `<div class="hcard ${res}" data-i="${i}">${gr?`<span class="hgr" style="color:${gc};border-color:${gc}">${gr}</span>`:''}<div class="hp"><span class="hm">${esc(m.maps.join(', '))}</span><span class="hd">${d.toLocaleDateString('es-ES',{day:'2-digit',month:'short'})}</span></div>
+      <div class="hs">${esc(m.player)}, ${m.scores.map(s=>s[0]+':'+s[1]).join(' / ')}, ${m.kills}–${m.deaths}</div>
+      ${m.cats?`<div class="hcats">${[['aim','#1FCB6A'],['mov','#4EA1FF'],['dec','#A78BFA']].map(([k,c])=>m.cats[k]==null?'':`<span title="${{aim:'Aim',mov:'Movimiento',dec:'Decisiones'}[k]}"><i style="width:${m.cats[k]}%;background:${c}"></i></span>`).join('')}</div>`:''}
+      ${top?`<div class="ht"><span class="lv ${top.level}"></span>${esc(top.title)}</div>`:''}
+      <div class="hx"><button data-a="folder" title="Abrir carpeta"><svg class="ico sm"><use href="#i-folder"/></svg></button><button data-a="del" title="Borrar"><svg class="ico sm"><use href="#i-trash"/></svg></button></div></div>`}).join('');
+  $('#hist').onclick=async e=>{const c=e.target.closest('.hcard');if(!c)return;const m=h[+c.dataset.i];const a=e.target.closest('[data-a]');
+    if(a&&a.dataset.a==='folder'){API.open_folder(m.dir);return}
+    if(a&&a.dataset.a==='del'){if(confirm(`¿Borrar el análisis de ${m.maps.join(', ')}? No se puede deshacer.`)){await API.delete_analysis(m.dir);refreshHistory()}return}
+    if(!m.has_report){toast('No encuentro el informe de este análisis.');return}
+    API.open_report(m.dir)};
+}
+async function refreshHistory(){const r=await API.init();st.last=r.last_steamid;st.lastName=r.last_player;renderHistory(r.history);$('#foot').textContent='v'+r.version}
+
+/* ---------- paso 1 ---------- */
+function addDemos(list){let added=0,skipped=0;
+  for(const f of list){if(!f.demo){skipped++;continue}if(!st.demos.some(d=>d.path===f.path)){st.demos.push(f);added++}}
+  if(skipped)toast(skipped===1?'Ese archivo no es una demo de CS2.':`${skipped} archivos no son demos.`);
+  renderSel()}
+function renderSel(){
+  $('#selChips').innerHTML=st.demos.map((d,i)=>`<span class="chip"><svg class="ico sm"><use href="#i-file"/></svg>${esc(d.name)} <small>${size(d.size)}</small><button data-i="${i}" title="Quitar"><svg class="ico sm"><use href="#i-x"/></svg></button></span>`).join('');
+  $('#selInfo').textContent=st.demos.length?`${st.demos.length} demo${st.demos.length>1?'s':''} seleccionada${st.demos.length>1?'s':''}`:'Ninguna demo seleccionada';
+  $('#toPlayers').disabled=!st.demos.length;
+  document.querySelectorAll('#recent .row').forEach(r=>r.classList.toggle('on',st.demos.some(d=>d.path===st.recent[+r.dataset.i].path)));
+}
+async function loadRecent(){
+  $('#recent').innerHTML='<div class="loading"><span class="spin"></span>Buscando demos…</div>';
+  st.recent=await API.recent_demos();
+  if(!st.recent.length){$('#recent').innerHTML='<div class="loading">No he encontrado demos en la carpeta de CS2 ni en Descargas. Usa “Elegir archivos…”.</div>';return}
+  $('#recent').innerHTML=st.recent.map((d,i)=>`<div class="row" data-i="${i}"><span class="box"><svg class="ico sm"><use href="#i-check"/></svg></span>
+    <span class="nm">${esc(d.name)}</span><span><span class="src">${esc(d.source)}</span></span><span class="meta">${d.date}</span><span class="meta r">${size(d.size)}</span></div>`).join('');
+  renderSel()}
+$('#recent').addEventListener('click',e=>{const r=e.target.closest('.row');if(!r)return;const d=st.recent[+r.dataset.i];
+  const k=st.demos.findIndex(x=>x.path===d.path);if(k>=0)st.demos.splice(k,1);else st.demos.push({...d,demo:true});renderSel()});
+$('#selChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.demos.splice(+b.dataset.i,1);renderSel()});
+$('#pickBtn').onclick=async()=>addDemos(await API.pick_demos());
+$('#refresh').onclick=e=>{e.preventDefault();loadRecent()};
+const drop=$('#drop');
+['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{if(t==='drop')e.preventDefault();if(t==='drop'||e.target===document.documentElement)drop.classList.remove('over')}));
+window.onDroppedFiles=list=>{drop.classList.remove('over');screen(1);addDemos(list)};
+
+/* ---------- paso 2 ---------- */
+$('#toPlayers').onclick=async()=>{screen(2);st.steamid=null;st.video=null;$('#vidName').textContent='Ningún vídeo';$('#syncRow').style.display='none';
+  $('#analyze').disabled=true;$('#mapsline').innerHTML='';
+  $('#playersBox').innerHTML='<div class="loading"><span class="spin"></span><span id="scanMsg">Leyendo jugadores…</span></div>';
+  $('#videoBox').style.display=st.demos.length===1?'block':'none';
+  await API.scan_players(st.demos.map(d=>d.path));
+  const r=await poll(s=>{const m=$('#scanMsg');if(m)m.textContent=s.msg||'Leyendo jugadores…'});
+  if(!r)return;
+  st.players=r.players;st.maps=r.maps;
+  $('#mapsline').innerHTML=r.maps.map(m=>`<span class="mapchip">${esc(m.replace(/^(de|cs)_/,''))}</span>`).join('');
+  const multi=st.demos.length>1;
+  $('#s2lead').textContent=multi?'Te marco quién aparece en todas las partidas: normalmente eres tú. Te recordaré para la próxima vez.':'Elige tu nombre en la partida. Te recordaré para la próxima vez.';
+  const sorted=[...r.players].sort((a,b)=>(b.steamid===st.last)-(a.steamid===st.last)||(b.in_all-a.in_all)||a.name.localeCompare(b.name));
+  $('#playersBox').innerHTML='<div class="players">'+sorted.map(p=>`<button class="pl ${multi&&!p.in_all?'faded':''}" data-id="${p.steamid}" data-n="${esc(p.name)}"><span class="av">${esc(p.name.slice(0,1).toUpperCase())}</span><span style="min-width:0"><div class="pn">${esc(p.name)}</div>
+    <div class="pt ${multi&&p.in_all?'all':''}">${p.steamid===st.last?'Tú (la última vez)':multi?(p.in_all?'En todas las partidas':`En ${p.count} de ${st.demos.length}`):'SteamID '+p.steamid.slice(-6)}</div></span></button>`).join('')+'</div>';
+  const pre=r.players.find(p=>p.steamid===st.last)||(multi?(r.players.filter(p=>p.in_all).length===1?r.players.find(p=>p.in_all):null):null);
+  if(pre)selectPlayer(pre.steamid,pre.name);
+};
+function selectPlayer(id,name){st.steamid=id;st.name=name;document.querySelectorAll('.pl').forEach(b=>b.classList.toggle('on',b.dataset.id===id));$('#analyze').disabled=false}
+$('#playersBox').addEventListener('click',e=>{const b=e.target.closest('.pl');if(b)selectPlayer(b.dataset.id,b.dataset.n)});
+$('#back1').onclick=()=>screen(1);
+$('#vidBtn').onclick=async()=>{const v=await API.pick_video();if(!v)return;st.video=v;$('#vidName').textContent=v.split(/[\\/]/).pop();$('#vidName').className='';$('#syncRow').style.display='flex';$('#syncT').focus()};
+
+/* ---------- paso 3 ---------- */
+$('#analyze').onclick=async()=>{
+  let sync=null;
+  if(st.video){sync=$('#syncT').value.trim();if(sync&&!/^\d{1,2}(:\d{1,2}){1,2}$/.test(sync)){toast('Escribe el minuto como mm:ss, por ejemplo 03:21');return}
+    if(!sync){toast('Sin el minuto de tu primera kill no puedo sincronizar el vídeo: analizo sin clips.')}}
+  screen(3);setProg(0,'Empezando…');$('#perr').innerHTML='';
+  const t0=Date.now();
+  await API.start_analysis(st.demos.map(d=>d.path),st.steamid,st.name,st.video,sync||null);
+  const r=await poll(s=>{setProg(s.progress,s.msg);$('#psub').textContent=`Tiempo: ${Math.round((Date.now()-t0)/1000)} s`});
+  if(!r)return;
+  setProg(1,'¡Listo! Abriendo informe…');refreshHistory();
+  setTimeout(()=>API.open_report(r.dir),500);
+};
+function setProg(f,msg){const p=Math.round(f*100);$('#ring').style.strokeDashoffset=314.16*(1-f);$('#pct').innerHTML=`${p}<small>%</small>`;if(msg)$('#pmsg').textContent=msg}
+function poll(onTick){return new Promise(res=>{const it=setInterval(async()=>{const s=await API.status();onTick&&onTick(s);
+  if(!s.busy){clearInterval(it);if(s.error){showError(s.error);res(null)}else res(s.result)}},350)})}
+function showError(msg){
+  const box=document.querySelector('.screen.on #perr')||null;
+  const html=`<div class="err"><b>Algo ha fallado.</b><br>${esc(msg)}<div style="margin-top:10px"><button class="btn" onclick="screen(1)">Volver</button></div></div>`;
+  if(box)box.innerHTML=html;else{$('#playersBox').innerHTML=html}
+}
+$('#newBtn').onclick=()=>{st.demos=[];renderSel();screen(1);loadRecent()};
+
+/* marcas del anillo */
+$('#ticks').innerHTML=Array.from({length:60},(_,i)=>{const a=i/60*2*Math.PI,r1=i%5?57:55;return `<line x1="${60+r1*Math.cos(a)}" y1="${60+r1*Math.sin(a)}" x2="${60+59*Math.cos(a)}" y2="${60+59*Math.sin(a)}"/>`}).join('');
+
+async function boot(){API=window.pywebview.api;screen(1);await refreshHistory();loadRecent()}
+if(window.pywebview&&window.pywebview.api)boot();else window.addEventListener('pywebviewready',boot);
+</script></body></html>

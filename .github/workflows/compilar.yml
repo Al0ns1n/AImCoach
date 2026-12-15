@@ -1,0 +1,94 @@
+# Compila CS2 Aim Coach en Windows y publica la Release con el portable.
+# Se lanza al subir cambios del código. Solo crea una Release nueva si cambia VERSION en codigo/app.py.
+name: Compilar CS2 Aim Coach
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "codigo/**"
+      - ".github/workflows/compilar.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: compilar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Leer la versión
+        id: v
+        shell: bash
+        run: |
+          VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' codigo/app.py | head -1)
+          if [ -z "$VERSION" ]; then echo "::error::No encuentro VERSION en codigo/app.py"; exit 1; fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "nueva=no" >> "$GITHUB_OUTPUT"
+            echo "La Release v$VERSION ya existe: compilo para comprobar, pero no publico."
+          else
+            echo "nueva=si" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: codigo/requirements.txt
+
+      - name: Instalar
+        working-directory: codigo
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Compilar
+        working-directory: codigo
+        run: pyinstaller --noconfirm --clean cs2aimcoach.spec
+
+      - name: Comprobar el ejecutable
+        working-directory: codigo
+        shell: bash
+        run: |
+          test -f "dist/CS2 Aim Coach/CS2 Aim Coach.exe"
+          echo "OK: ejecutable creado"
+
+      - name: Empaquetar
+        shell: pwsh
+        run: |
+          $v = "${{ steps.v.outputs.version }}"
+          Copy-Item LEEME.txt "codigo/dist/CS2 Aim Coach/LEEME.txt"
+          Compress-Archive -Path "codigo/dist/CS2 Aim Coach" -DestinationPath "CS2-AimCoach-$v-Portable.zip" -CompressionLevel Optimal
+          Get-Item "CS2-AimCoach-$v-Portable.zip" | Select-Object Name, Length
+
+      - name: Publicar la Release
+        if: steps.v.outputs.nueva == 'si'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.version }}
+          name: CS2 Aim Coach ${{ steps.v.outputs.version }}
+          files: CS2-AimCoach-${{ steps.v.outputs.version }}-Portable.zip
+          make_latest: true
+          body: |
+            Descarga `CS2-AimCoach-${{ steps.v.outputs.version }}-Portable.zip`, descomprímelo y abre `CS2 Aim Coach.exe`. No hace falta instalar nada.
+
+            **Qué trae**
+            - Análisis de aim, movimiento y decisiones de tus demos de CS2 (Premier, MM y FACEIT).
+            - Jugadas animadas en 2D con minimapa calculado de la partida.
+            - Informe por mapa y semana de entreno mecánico.
+
+      - name: Guardar el resultado
+        if: steps.v.outputs.nueva != 'si'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CS2-AimCoach-${{ steps.v.outputs.version }}-Portable
+          path: CS2-AimCoach-${{ steps.v.outputs.version }}-Portable.zip

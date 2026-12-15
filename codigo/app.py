@@ -1,0 +1,343 @@
+"""CS2 Aim Coach: aplicación de escritorio (ventana propia, sin navegador).
+
+Ejecutar en desarrollo:  python app.py
+Crear el .exe portable:  CREAR_EXE.bat
+"""
+from __future__ import annotations
+
+import glob
+import json
+import os
+import re
+import shutil
+import string
+import sys
+import threading
+import traceback
+import warnings
+from datetime import datetime
+from pathlib import Path
+
+warnings.filterwarnings("ignore")
+
+APP_NAME = "CS2 Aim Coach"
+VERSION = "1.0.0"
+FROZEN = getattr(sys, "frozen", False)
+RES_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))   # recursos (ui, assets)
+APP_DIR = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent  # junto al .exe
+
+
+def data_dir() -> Path:
+    """Portable: guarda todo junto al .exe. Si no se puede escribir ahí, en AppData."""
+    d = APP_DIR / "Datos"
+    try:
+        d.mkdir(exist_ok=True)
+        probe = d / ".w"
+        probe.write_text("ok"); probe.unlink()
+        return d
+    except OSError:
+        d = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CS2AimCoach"
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+
+DATA = data_dir()
+ANALYSES = DATA / "Analisis"
+ANALYSES.mkdir(exist_ok=True)
+SETTINGS = DATA / "ajustes.json"
+
+
+def file_url(p: Path | str) -> str:
+    return Path(p).resolve().as_uri()
+
+
+def load_settings() -> dict:
+    try:
+        return json.loads(SETTINGS.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def save_settings(**kw):
+    s = load_settings(); s.update(kw)
+    SETTINGS.write_text(json.dumps(s, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+# ---------- búsqueda de demos en el PC ----------
+def steam_libraries() -> list[Path]:
+    roots = []
+    for base in [os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"), "C:\\Program Files (x86)", "C:\\Program Files"]:
+        if base:
+            roots.append(Path(base) / "Steam")
+    try:
+        import winreg
+        for hive, key in [(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam"),
+                          (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Valve\Steam")]:
+            try:
+                with winreg.OpenKey(hive, key) as k:
+                    for name in ("SteamPath", "InstallPath"):
+                        try:
+                            roots.append(Path(winreg.QueryValueEx(k, name)[0]))
+                        except OSError:
+                            pass
+            except OSError:
+                pass
+    except ImportError:
+        pass
+    libs = []
+    for r in roots:
+        vdf = r / "steamapps" / "libraryfolders.vdf"
+        if vdf.exists():
+            try:
+                for m in re.finditer(r'"path"\s+"([^"]+)"', vdf.read_text(encoding="utf-8", errors="ignore")):
+                    libs.append(Path(m.group(1).replace("\\\\", "\\")))
+            except OSError:
+                pass
+        libs.append(r)
+    for letter in string.ascii_uppercase[2:8]:   # bibliotecas típicas en otros discos
+        for sub in ("SteamLibrary", "Steam", "Games\\Steam", "Juegos\\Steam"):
+            libs.append(Path(f"{letter}:\\{sub}"))
+    out, seen = [], set()
+    for l in libs:
+        k = str(l).lower()
+        if k not in seen:
+            seen.add(k); out.append(l)
+    return out
+
+
+def find_demos(limit: int = 40) -> list[dict]:
+    pats = []
+    for lib in steam_libraries():
+        csgo = lib / "steamapps" / "common" / "Counter-Strike Global Offensive" / "game" / "csgo"
+        if csgo.exists():
+            pats += [str(csgo / "replays" / "*.dem"), str(csgo / "*.dem")]
+    home = Path.home()
+    for d in [home / "Downloads", home / "Descargas", home / "Desktop", home / "Escritorio", home / "Documents"]:
+        pats += [str(d / "*.dem"), str(d / "*.dem.zst"), str(d / "*.dem.gz"), str(d / "*.dem.bz2"), str(d / "*_dem.zst")]
+    files = set()
+    for p in pats:
+        try:
+            files.update(glob.glob(p))
+        except Exception:
+            pass
+    items = []
+    for f in files:
+        try:
+            st = os.stat(f)
+        except OSError:
+            continue
+        items.append(dict(path=f, name=os.path.basename(f), size=st.st_size, mtime=st.st_mtime,
+                          date=datetime.fromtimestamp(st.st_mtime).strftime("%d/%m %H:%M"),
+                          source="CS2" if "Counter-Strike" in f else "FACEIT / descarga" if re.search(r"\.(zst|gz|bz2)$", f) else os.path.basename(os.path.dirname(f))))
+    items.sort(key=lambda x: -x["mtime"])
+    return items[:limit]
+
+
+def history() -> list[dict]:
+    out = []
+    for meta in ANALYSES.glob("*/meta.json"):
+        try:
+            m = json.loads(meta.read_text(encoding="utf-8"))
+            m["dir"] = str(meta.parent)
+            m["has_report"] = (meta.parent / m.get("report", "informe_aim.html")).exists()
+            out.append(m)
+        except Exception:
+            pass
+    out.sort(key=lambda m: m.get("date", ""), reverse=True)
+    return out
+
+
+def _dlg(kind: str):
+    import webview
+    fd = getattr(webview, "FileDialog", None)
+    return getattr(fd, kind) if fd is not None else getattr(webview, f"{kind}_DIALOG")
+
+
+# ---------- API expuesta a la interfaz ----------
+class Api:
+    def __init__(self):
+        self._window = None
+        self._lock = threading.Lock()
+        self._job = dict(busy=False, kind=None, progress=0.0, msg="", error=None, result=None)
+
+    # interno
+    def _set(self, **kw):
+        with self._lock:
+            self._job.update(kw)
+
+    def _progress(self, f, msg):
+        self._set(progress=round(float(f), 3), msg=msg)
+
+    def _run(self, kind, fn):
+        if self._job["busy"]:
+            return False
+        self._set(busy=True, kind=kind, progress=0.0, msg="Empezando…", error=None, result=None)
+
+        def work():
+            try:
+                res = fn()
+                self._set(busy=False, progress=1.0, result=res)
+            except Exception as e:
+                traceback.print_exc()
+                self._set(busy=False, error=str(e) or e.__class__.__name__)
+        threading.Thread(target=work, daemon=True).start()
+        return True
+
+    # llamadas desde JS
+    def init(self):
+        s = load_settings()
+        return dict(version=VERSION, history=history(), last_player=s.get("last_player"),
+                    last_steamid=s.get("last_steamid"), data_dir=str(DATA))
+
+    def status(self):
+        with self._lock:
+            return dict(self._job)
+
+    def recent_demos(self):
+        return find_demos()
+
+    def pick_demos(self):
+        import webview
+        types = ("Demos de CS2 (*.dem;*.zst;*.gz;*.bz2)", "Todos los archivos (*.*)")
+        r = self._window.create_file_dialog(_dlg("OPEN"), allow_multiple=True, file_types=types)
+        return self._describe(list(r or []))
+
+    def pick_video(self):
+        import webview
+        types = ("Vídeo (*.mp4;*.mkv;*.mov;*.avi;*.webm)", "Todos los archivos (*.*)")
+        r = self._window.create_file_dialog(_dlg("OPEN"), allow_multiple=False, file_types=types)
+        return r[0] if r else None
+
+    def describe(self, paths):
+        return self._describe(paths)
+
+    def _describe(self, paths):
+        from aimcoach.pipeline import is_demo
+        out = []
+        for p in paths:
+            if os.path.isfile(p):
+                out.append(dict(path=p, name=os.path.basename(p), size=os.path.getsize(p), demo=is_demo(p)))
+        return out
+
+    def scan_players(self, paths):
+        from aimcoach.pipeline import list_players
+
+        def job():
+            players, maps = list_players(paths, self._progress)
+            return dict(players=players, maps=maps)
+        return self._run("scan", job)
+
+    def start_analysis(self, paths, steamid, player_name, video=None, sync_time=None):
+        from aimcoach.pipeline import run, safe_name, map_name
+        save_settings(last_player=player_name, last_steamid=str(steamid))
+        sid = int(steamid)
+
+        def job():
+            stamp = datetime.now().strftime("%Y-%m-%d_%H%M")
+            out = ANALYSES / f"{stamp}_{safe_name(player_name)}"
+            k = 2
+            while out.exists():
+                out = ANALYSES / f"{stamp}_{safe_name(player_name)}_{k}"; k += 1
+            sync = [f"1@{sync_time}"] if (video and sync_time) else None
+            meta = run(paths, sid, str(out), video if sync else None, sync, 15, self._progress,
+                       map_cache=str(DATA / "mapas"))
+            return dict(dir=meta["dir"], report=meta["report_path"])
+        return self._run("analysis", job)
+
+    def open_report(self, folder):
+        rep = Path(folder) / "informe_aim.html"
+        if rep.exists():
+            self._window.load_url(file_url(rep))
+            return True
+        return False
+
+    def home(self):
+        self._window.load_url(file_url(RES_DIR / "ui" / "app.html"))
+
+    def open_folder(self, folder):
+        try:
+            if sys.platform == "win32":
+                os.startfile(folder)  # noqa
+            else:
+                import subprocess
+                subprocess.Popen(["xdg-open" if sys.platform != "darwin" else "open", folder])
+            return True
+        except Exception:
+            return False
+
+    def export_report(self, folder):
+        import webview
+        src = Path(folder) / "informe_aim.html"
+        meta = json.loads((Path(folder) / "meta.json").read_text(encoding="utf-8"))
+        name = f"Informe aim {meta.get('player', '')} {' '.join(meta.get('maps', []))}.html".strip()
+        r = self._window.create_file_dialog(_dlg("SAVE"), save_filename=name,
+                                            file_types=("Página HTML (*.html)",))
+        if not r:
+            return False
+        dst = r if isinstance(r, str) else r[0]
+        shutil.copyfile(src, dst)
+        return True
+
+    def delete_analysis(self, folder):
+        f = Path(folder).resolve()
+        if ANALYSES.resolve() in f.parents:
+            shutil.rmtree(f, ignore_errors=True)
+            return True
+        return False
+
+
+def _setup_drop(window, api: Api):
+    """Arrastrar y soltar archivos sobre la ventana (pywebview 5+, Windows)."""
+    try:
+        from webview.dom import DOMEventHandler
+    except Exception:
+        return
+
+    def on_drop(e):
+        files = (e.get("dataTransfer") or {}).get("files") or []
+        paths = [f.get("pywebviewFullPath") for f in files if f.get("pywebviewFullPath")]
+        if paths:
+            window.evaluate_js(f"window.onDroppedFiles && window.onDroppedFiles({json.dumps(api._describe(paths))})")
+
+    def on_loaded():
+        try:
+            if not window.get_current_url() or "app.html" not in window.get_current_url():
+                return
+            window.dom.document.events.dragover += DOMEventHandler(lambda e: None, True, True)
+            window.dom.document.events.drop += DOMEventHandler(on_drop, True, True)
+        except Exception:
+            pass
+    window.events.loaded += on_loaded
+
+
+def main():
+    import webview
+    api = Api()
+    window = webview.create_window(
+        APP_NAME, file_url(RES_DIR / "ui" / "app.html"), js_api=api,
+        width=1320, height=860, min_size=(1000, 680), background_color="#0e0f11", text_select=True)
+    api._window = window
+    _setup_drop(window, api)
+    icon = RES_DIR / "icono.ico"
+    webview.start(private_mode=False, storage_path=str(DATA / ".webview"),
+                  icon=str(icon) if icon.exists() else None)
+
+
+def selftest(args):
+    """Comprobación sin ventana: CS2 Aim Coach.exe --selftest partida.dem [nombre]"""
+    from aimcoach.pipeline import list_players, run
+    demos = [a for a in args if os.path.isfile(a)]
+    players, maps = list_players(demos)
+    name = next((a for a in args if not os.path.isfile(a)), None)
+    pl = next((x for x in players if name and x["name"].lower() == name.lower()), players[0])
+    out = ANALYSES / f"selftest_{datetime.now():%H%M%S}"
+    meta = run(demos, int(pl["steamid"]), str(out), progress=lambda f, m: print(f"{f * 100:5.1f}% {m}", flush=True),
+               map_cache=str(DATA / "mapas"))
+    print("OK", meta["report_path"], [i.title for i in meta["issues"]], flush=True)
+
+
+if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        selftest([a for a in sys.argv[1:] if a != "--selftest"])
+    else:
+        main()

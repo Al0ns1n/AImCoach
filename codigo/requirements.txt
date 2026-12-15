@@ -1,0 +1,7 @@
+demoparser2>=0.30
+pandas
+numpy
+imageio-ffmpeg
+zstandard
+pywebview>=5.3,<7
+opencv-python-headless>=4.8

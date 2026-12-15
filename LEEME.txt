@@ -1,0 +1,84 @@
+CS2 AIM COACH
+=============
+
+Programa portable para Windows que analiza tus demos de CS2 (aim, movimiento
+y decisiones) y te dice qué fallas, qué cambiar y qué entrenar. Se abre en su
+propia ventana, sin navegador, y funciona sin internet.
+
+
+QUÉ HAY EN ESTA CARPETA
+-----------------------
+
+  CREAR PROGRAMA.bat    Crea el programa. Solo hace falta una vez.
+  LEEME.txt             Este archivo.
+  codigo\               El código del programa. No hace falta tocarlo.
+     extras\            Abrir sin crear el .exe y la versión de consola.
+
+Después de crear el programa aparece:
+
+  CS2 Aim Coach\
+     CS2 Aim Coach.exe  <- el programa
+     _internal\         Archivos que necesita el .exe (no los toques)
+     Datos\             Tus informes y el historial (se crea al usarlo)
+     LEEME.txt
+
+
+CREAR EL PROGRAMA (UNA VEZ)
+---------------------------
+
+1. Instala Python 3.12 desde https://www.python.org/downloads/
+   y marca la casilla "Add python.exe to PATH".
+2. Doble clic en "CREAR PROGRAMA.bat". Tarda unos 5-10 minutos.
+3. Al final te pregunta si quieres un acceso directo en el escritorio
+   y abre la carpeta "CS2 Aim Coach".
+
+La carpeta "CS2 Aim Coach" es tu programa portable: puedes moverla al
+escritorio, a otro disco o a un USB. Ya no necesitas Python ni la carpeta
+"codigo" (puedes borrarlas). Ocupa unos 650 MB.
+
+Si vuelves a ejecutar "CREAR PROGRAMA.bat" (por ejemplo, con una versión
+nueva), se conservan tus informes de la carpeta Datos.
+
+
+CÓMO SE USA
+-----------
+
+1. Demos: arrástralas a la ventana, pulsa "Elegir archivos" o márcalas
+   en la lista de demos recientes (busca sola en la carpeta de CS2 y en
+   Descargas). Valen .dem, .dem.zst y .dem.gz (FACEIT). Mejor 3-5 partidas.
+2. Jugador: elige quién eres. La próxima vez te recordará.
+3. Análisis: unos 30-60 s por demo. El informe se abre dentro de la app.
+
+En el informe:
+  - Arriba eliges "Todas" o una partida concreta.
+  - Pestañas: Resumen, Aim, Movimiento, Decisiones, Jugadas y Entreno.
+  - "Ver jugada" abre la repetición en 2D vista desde arriba.
+  - Cada fallo se despliega con qué cambiar y qué ejercicios hacer.
+  - "demo_gototick ..." se copia al pulsarlo, para pegarlo en la consola de CS2.
+  - "Guardar copia" exporta el informe para pasárselo a alguien.
+
+
+DÓNDE ESTÁN LAS DEMOS
+---------------------
+
+  Premier / MM:  Steam\steamapps\common\Counter-Strike Global Offensive\game\csgo\replays\
+  FACEIT:        se descargan desde la sala de la partida.
+
+
+SI ALGO FALLA
+-------------
+
+  - La ventana sale en blanco: instala "Microsoft Edge WebView2 Runtime"
+    (gratis, de Microsoft). Windows 10 y 11 casi siempre lo traen.
+  - "CREAR PROGRAMA.bat" da error: copia el texto de la ventana y pásamelo.
+  - Windows SmartScreen avisa al abrir el .exe: es normal en un programa sin
+    firma creado en tu PC. Pulsa "Más información" y "Ejecutar de todas formas".
+
+
+LÍMITES
+-------
+
+  - Con una sola partida la muestra es pequeña: fíjate en lo que se repite.
+  - Movimiento y decisiones se miden con reglas sencillas: señalan patrones
+    para revisar, no sustituyen a ver la jugada.
+  - La sensibilidad y el DPI no van en la demo.
