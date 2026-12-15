@@ -1,6 +1,6 @@
-# Compila CS2 Aim Coach en Windows y publica la Release con el portable.
+# Compila AImCoach en Windows y publica la Release con el portable.
 # Se lanza al subir cambios del código. Solo crea una Release nueva si cambia VERSION en codigo/app.py.
-name: Compilar CS2 Aim Coach
+name: Compilar AImCoach
 
 on:
   push:
@@ -59,27 +59,27 @@ jobs:
         working-directory: codigo
         shell: bash
         run: |
-          test -f "dist/CS2 Aim Coach/CS2 Aim Coach.exe"
+          test -f "dist/AImCoach/AImCoach.exe"
           echo "OK: ejecutable creado"
 
       - name: Empaquetar
         shell: pwsh
         run: |
           $v = "${{ steps.v.outputs.version }}"
-          Copy-Item LEEME.txt "codigo/dist/CS2 Aim Coach/LEEME.txt"
-          Compress-Archive -Path "codigo/dist/CS2 Aim Coach" -DestinationPath "CS2-AimCoach-$v-Portable.zip" -CompressionLevel Optimal
-          Get-Item "CS2-AimCoach-$v-Portable.zip" | Select-Object Name, Length
+          Copy-Item LEEME.txt "codigo/dist/AImCoach/LEEME.txt"
+          Compress-Archive -Path "codigo/dist/AImCoach" -DestinationPath "AImCoach-$v-Portable.zip" -CompressionLevel Optimal
+          Get-Item "AImCoach-$v-Portable.zip" | Select-Object Name, Length
 
       - name: Publicar la Release
         if: steps.v.outputs.nueva == 'si'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.v.outputs.version }}
-          name: CS2 Aim Coach ${{ steps.v.outputs.version }}
-          files: CS2-AimCoach-${{ steps.v.outputs.version }}-Portable.zip
+          name: AImCoach ${{ steps.v.outputs.version }}
+          files: AImCoach-${{ steps.v.outputs.version }}-Portable.zip
           make_latest: true
           body: |
-            Descarga `CS2-AimCoach-${{ steps.v.outputs.version }}-Portable.zip`, descomprímelo y abre `CS2 Aim Coach.exe`. No hace falta instalar nada.
+            Descarga `AImCoach-${{ steps.v.outputs.version }}-Portable.zip`, descomprímelo y abre `AImCoach.exe`. No hace falta instalar nada.
 
             **Qué trae**
             - Análisis de aim, movimiento y decisiones de tus demos de CS2 (Premier, MM y FACEIT).
@@ -90,5 +90,5 @@ jobs:
         if: steps.v.outputs.nueva != 'si'
         uses: actions/upload-artifact@v4
         with:
-          name: CS2-AimCoach-${{ steps.v.outputs.version }}-Portable
-          path: CS2-AimCoach-${{ steps.v.outputs.version }}-Portable.zip
+          name: AImCoach-${{ steps.v.outputs.version }}-Portable
+          path: AImCoach-${{ steps.v.outputs.version }}-Portable.zip

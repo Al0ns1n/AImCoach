@@ -1,4 +1,4 @@
-"""CS2 Aim Coach: aplicación de escritorio (ventana propia, sin navegador).
+"""AImCoach: aplicación de escritorio (ventana propia, sin navegador).
 
 Ejecutar en desarrollo:  python app.py
 Crear el .exe portable:  CREAR_EXE.bat
@@ -20,8 +20,8 @@ from pathlib import Path
 
 warnings.filterwarnings("ignore")
 
-APP_NAME = "CS2 Aim Coach"
-VERSION = "1.0.0"
+APP_NAME = "AImCoach"
+VERSION = "1.0.1"
 FROZEN = getattr(sys, "frozen", False)
 RES_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))   # recursos (ui, assets)
 APP_DIR = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent  # junto al .exe
@@ -36,7 +36,7 @@ def data_dir() -> Path:
         probe.write_text("ok"); probe.unlink()
         return d
     except OSError:
-        d = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CS2AimCoach"
+        d = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "AImCoach"
         d.mkdir(parents=True, exist_ok=True)
         return d
 
@@ -324,7 +324,7 @@ def main():
 
 
 def selftest(args):
-    """Comprobación sin ventana: CS2 Aim Coach.exe --selftest partida.dem [nombre]"""
+    """Comprobación sin ventana: AImCoach.exe --selftest partida.dem [nombre]"""
     from aimcoach.pipeline import list_players, run
     demos = [a for a in args if os.path.isfile(a)]
     players, maps = list_players(demos)

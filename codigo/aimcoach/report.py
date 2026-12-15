@@ -259,7 +259,7 @@ def render(A, issues, good, routine, out_path: str, has_video: bool, W: dict | N
 
 TEMPLATE = r"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{NAME}}, CS2 Aim Coach</title>
+<title>{{NAME}}, AImCoach</title>
 {{ASSETS}}
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Cpath d=%27M2 2h15.5L22 6.5V22H2z%27 fill=%27%231FCB6A%27/%3E%3Ccircle cx=%2712%27 cy=%2712%27 r=%275.6%27 fill=%27none%27 stroke=%27%230E0E0E%27 stroke-width=%271.9%27/%3E%3C/svg%3E">
 <style>
@@ -427,7 +427,7 @@ code.ok{color:var(--acc);border-color:var(--acc)}
 </defs></svg>
 <header class="top"><div class="wrap">
   <button class="abtn" data-app="home" hidden><svg class="ico"><use href="#i-back"/></svg>Volver</button>
-  <span class="brand"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M2 2h15.5L22 6.5V22H2z" fill="#1FCB6A"/><g stroke="#0E0E0E" stroke-width="1.9" fill="none"><circle cx="12" cy="12" r="5.6"/><path d="M12 4v4.2M12 15.8V20M4 12h4.2M15.8 12H20"/></g><circle cx="12" cy="12" r="1.1" fill="#0E0E0E"/></svg>CS2 Aim Coach</span>
+  <span class="brand"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24"><path d="M2 2h15.5L22 6.5V22H2z" fill="#1FCB6A"/><g stroke="#0E0E0E" stroke-width="1.9" fill="none"><circle cx="12" cy="12" r="5.6"/><path d="M12 4v4.2M12 15.8V20M4 12h4.2M15.8 12H20"/></g><circle cx="12" cy="12" r="1.1" fill="#0E0E0E"/></svg>AImCoach</span>
   <div class="seg" id="vsel" role="group" aria-label="Partida"></div>
   <span class="grow"></span>
   <button class="abtn" data-app="folder" hidden><svg class="ico"><use href="#i-folder"/></svg>Carpeta</button>

@@ -1,5 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-# Construye la carpeta portable "CS2 Aim Coach" (usa CREAR_EXE.bat).
+# Construye la carpeta portable "AImCoach" (usa CREAR_EXE.bat).
 from PyInstaller.utils.hooks import collect_all, collect_data_files
 
 datas = [("ui", "ui"), ("aimcoach/assets", "aimcoach/assets"), ("aimcoach/replay_player.js", "aimcoach"), ("icono.ico", ".")]
@@ -30,9 +30,9 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, [],
     exclude_binaries=True,
-    name="CS2 Aim Coach",
+    name="AImCoach",
     icon="icono.ico",
     console=False,
     upx=False,
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="CS2 Aim Coach", upx=False)
+coll = COLLECT(exe, a.binaries, a.datas, name="AImCoach", upx=False)

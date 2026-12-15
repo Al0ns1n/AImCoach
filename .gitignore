@@ -10,6 +10,7 @@ build/
 dist/
 
 # Programa creado y datos del usuario
+AImCoach/
 CS2 Aim Coach/
 Datos/
 *.dem

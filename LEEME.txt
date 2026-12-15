@@ -16,8 +16,8 @@ QUÉ HAY EN ESTA CARPETA
 
 Después de crear el programa aparece:
 
-  CS2 Aim Coach\
-     CS2 Aim Coach.exe  <- el programa
+  AImCoach\
+     AImCoach.exe  <- el programa
      _internal\         Archivos que necesita el .exe (no los toques)
      Datos\             Tus informes y el historial (se crea al usarlo)
      LEEME.txt
@@ -30,9 +30,9 @@ CREAR EL PROGRAMA (UNA VEZ)
    y marca la casilla "Add python.exe to PATH".
 2. Doble clic en "CREAR PROGRAMA.bat". Tarda unos 5-10 minutos.
 3. Al final te pregunta si quieres un acceso directo en el escritorio
-   y abre la carpeta "CS2 Aim Coach".
+   y abre la carpeta "AImCoach".
 
-La carpeta "CS2 Aim Coach" es tu programa portable: puedes moverla al
+La carpeta "AImCoach" es tu programa portable: puedes moverla al
 escritorio, a otro disco o a un USB. Ya no necesitas Python ni la carpeta
 "codigo" (puedes borrarlas). Ocupa unos 650 MB.
 

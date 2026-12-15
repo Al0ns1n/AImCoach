@@ -1,6 +1,6 @@
-<p align="center"><img src="docs/logo.png" width="96" alt="Logo de CS2 Aim Coach"></p>
+<p align="center"><img src="docs/logo.png" width="96" alt="Logo de AImCoach"></p>
 
-<h1 align="center">CS2 Aim Coach</h1>
+<h1 align="center">AImCoach</h1>
 
 <p align="center">Analiza tus demos de CS2 y te dice qué fallas en <b>aim</b>, <b>movimiento</b> y <b>decisiones</b>, con jugadas animadas y un plan de entreno mecánico.</p>
 
@@ -24,7 +24,7 @@ Funciona con demos de Premier, matchmaking y FACEIT (`.dem`, `.dem.zst`, `.dem.g
 
 ## Descargar
 
-En **Releases**, descarga `CS2-AimCoach-X.Y.Z-Portable.zip`, descomprímelo donde quieras y abre `CS2 Aim Coach.exe`. No hace falta instalar nada.
+En **Releases**, descarga `AImCoach-X.Y.Z-Portable.zip`, descomprímelo donde quieras y abre `AImCoach.exe`. No hace falta instalar nada.
 
 - Tus informes se guardan en la carpeta `Datos`, junto al `.exe`.
 - Si la ventana sale en blanco, instala *Microsoft Edge WebView2 Runtime* (Windows 10 y 11 casi siempre lo traen).
@@ -49,7 +49,7 @@ En **Releases**, descarga `CS2-AimCoach-X.Y.Z-Portable.zip`, descomprímelo dond
 
 GitHub Actions lo compila solo: cada vez que cambia `VERSION` en `codigo/app.py`, crea la Release `vX.Y.Z` con el portable.
 
-Para hacerlo en tu PC, con Python 3.12: doble clic en `CREAR PROGRAMA.bat`. Deja la carpeta `CS2 Aim Coach` con el `.exe` dentro.
+Para hacerlo en tu PC, con Python 3.12: doble clic en `CREAR PROGRAMA.bat`. Deja la carpeta `AImCoach` con el `.exe` dentro.
 
 ## Límites
 

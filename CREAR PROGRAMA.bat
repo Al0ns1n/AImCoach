@@ -3,8 +3,8 @@ chcp 65001 >nul
 setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 set "ROOT=%~dp0"
-set "APP=%ROOT%CS2 Aim Coach"
-title CS2 Aim Coach - Crear el programa
+set "APP=%ROOT%AImCoach"
+title AImCoach - Crear el programa
 
 echo.
 echo  ==============================================
@@ -12,7 +12,7 @@ echo    CS2 AIM COACH - Crear el programa portable
 echo  ==============================================
 echo.
 echo  Solo hace falta UNA vez. Tarda unos 5-10 minutos.
-echo  Al terminar tendras la carpeta "CS2 Aim Coach" con el .exe dentro.
+echo  Al terminar tendras la carpeta "AImCoach" con el .exe dentro.
 echo.
 
 rem --- Buscar Python 3.10 - 3.13 ---
@@ -62,7 +62,7 @@ if exist "%APP%\Datos" (
   move "%APP%\Datos" ".build\Datos" >nul
 )
 if exist "%APP%" rmdir /s /q "%APP%"
-move ".build\dist\CS2 Aim Coach" "%APP%" >nul
+move ".build\dist\AImCoach" "%APP%" >nul
 if errorlevel 1 goto :error
 if exist ".build\Datos" move ".build\Datos" "%APP%\Datos" >nul
 copy /y "%ROOT%LEEME.txt" "%APP%\LEEME.txt" >nul
@@ -73,15 +73,15 @@ echo  ==============================================
 echo    LISTO
 echo  ==============================================
 echo.
-echo  Tu programa:  CS2 Aim Coach\CS2 Aim Coach.exe
+echo  Tu programa:  AImCoach\AImCoach.exe
 echo.
-echo  La carpeta "CS2 Aim Coach" es portable: muevela donde quieras
+echo  La carpeta "AImCoach" es portable: muevela donde quieras
 echo  (escritorio, otro disco, un USB). Ya no necesitas Python
 echo  ni la carpeta "codigo".
 echo.
 choice /c SN /n /m "  Crear acceso directo en el escritorio? [S/N] "
 if errorlevel 2 goto :fin
-powershell -NoProfile -Command "$d=[Environment]::GetFolderPath('Desktop');$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'CS2 Aim Coach.lnk'));$s.TargetPath='%APP%\CS2 Aim Coach.exe';$s.WorkingDirectory='%APP%';$s.IconLocation='%APP%\CS2 Aim Coach.exe,0';$s.Save()"
+powershell -NoProfile -Command "$d=[Environment]::GetFolderPath('Desktop');$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path $d 'AImCoach.lnk'));$s.TargetPath='%APP%\AImCoach.exe';$s.WorkingDirectory='%APP%';$s.IconLocation='%APP%\AImCoach.exe,0';$s.Save()"
 echo  Acceso directo creado.
 :fin
 explorer "%APP%"

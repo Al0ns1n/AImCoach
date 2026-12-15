@@ -1,4 +1,4 @@
-"""CS2 Aim Coach por consola (la app de escritorio es app.py).
+"""AImCoach por consola (la app de escritorio es app.py).
 
     python analizar.py partida.dem
     python analizar.py partida1.dem partida2.dem.zst --player "TuNick"
@@ -40,7 +40,7 @@ def main():
 
     demos = [f for f in a.files if is_demo(f)]
     video = a.video or next((f for f in a.files if not is_demo(f)), None)
-    print("\n=== CS2 Aim Coach ===\n")
+    print("\n=== AImCoach ===\n")
     if not demos:
         p = ask("Arrastra aquí tu demo y pulsa Enter: ")
         demos = [p] if p else []
