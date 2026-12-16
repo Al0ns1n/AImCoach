@@ -10,9 +10,10 @@ build/
 dist/
 
 # Programa creado y datos del usuario
-AImCoach/
-CS2 Aim Coach/
-Datos/
+/AImCoach/
+/CS2 Aim Coach/
+/Datos/
+codigo/Datos/
 *.dem
 *.dem.zst
 *.dem.gz
