@@ -125,6 +125,14 @@ def _issue_row(iss, rp_id=None, maps_with=()) -> str:
 </details>"""
 
 
+def _sens(M):
+    from .sensibilidad import recomendar
+    try:
+        return recomendar(M)
+    except Exception:
+        return None
+
+
 def _view_data(vid, label, A, W, issues, good, has_video, TM=None, cats=None, rounds_timeline=True, maps_for=None):
     M = A.metrics
     TM = TM or {}
@@ -187,6 +195,7 @@ def _view_data(vid, label, A, W, issues, good, has_video, TM=None, cats=None, ro
         top=[dict(title=i.title, cat=getattr(i, "category", "Aim"), ev=i.evidence, stat=_stat_of(i.evidence), rp=example(i),
                   level=i.level) for i in top[:3]],
         good=list(good or []),
+        sens=_sens(M),
     )
 
 
@@ -360,6 +369,22 @@ code.ok{color:var(--acc);border-color:var(--acc)}
 .half{border-left:1px dashed #333;padding-left:3px}
 /* entreno */
 /* semana de entreno */
+.sens{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,1fr);gap:28px 48px;border:1px solid var(--line2);border-radius:8px;padding:24px}
+@media(max-width:860px){.sens{grid-template-columns:1fr;padding:18px}}
+.sv{font-size:30px;font-weight:700;line-height:1.1;margin:2px 0 6px}
+.sconf{display:inline-block;font-size:12px;font-weight:600;color:var(--mut);border:1px solid #333;border-radius:3px;padding:1px 6px;margin-left:8px;vertical-align:5px}
+.sreasons{margin:10px 0 18px;padding-left:18px;color:var(--sub)}.sreasons li{margin:5px 0}
+.sbal .srow{grid-template-columns:150px minmax(0,1fr) 48px;padding:7px 0}
+.calc h3{margin:0 0 12px;font-size:15px;font-weight:600}
+.calc .fl{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.calc label{display:block;font-size:12.5px;color:var(--mut);margin-bottom:5px}
+.calc input{all:unset;box-sizing:border-box;width:100%;color:var(--text);background:#0E0E0E;border:1px solid #333;border-radius:4px;padding:9px 11px;font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.calc input:focus{border-color:var(--acc)}
+.cres{margin-top:16px;border-top:1px solid var(--line);padding-top:14px;display:grid;gap:10px}
+.cres .kv{padding:0;border:0}.cres .kv b{font-size:17px}
+.ccmd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px}
+.ccmd code{font-size:14px;color:var(--text);padding:7px 10px}
+.chint{font-size:12.5px;color:var(--dim);margin:12px 0 0}
 .wkstrip{display:grid;grid-template-columns:repeat(7,minmax(118px,1fr));gap:8px;overflow-x:auto;padding:2px 2px 6px}
 .wd{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;min-height:132px;padding:12px;border:1px solid var(--line2);border-radius:6px;background:#141414;transition:border-color .15s,background .15s}
 .wd:hover{border-color:#3A3A3A;background:#171717}
@@ -531,7 +556,7 @@ function aim(v){const h=v.hits,tot=Object.values(h).reduce((a,b)=>a+b,0)||1,mx=M
   const p=v.place,sp=v.spray,smax=Math.max(50,...sp.map(r=>r[1]));
   const s14=sp.filter(r=>r[0]<=4),s5=sp.filter(r=>r[0]>=5),avg=a=>a.length?Math.round(a.reduce((x,r)=>x+r[1]*r[2],0)/Math.max(1,a.reduce((x,r)=>x+r[2],0))):null;
   const w=v.weapons.map(x=>`<span class="c"><b>${esc(x.name)}</b><div style="font-size:12.5px;color:var(--dim)">${x.n} duelos</div></span><span class="c r n" style="font-weight:700;color:${col(x.first,45,30)}">${fmt(x.first,'%')}</span><span class="c r n" style="font-weight:700;color:${col(x.moving,15,30,false)}">${fmt(x.moving,'%')}</span><span class="c r n" style="font-weight:700;color:${col(x.over,20,35,false)}">${fmt(x.over,'%')}</span><span class="c r n" style="font-weight:700">${x.kills}</span>`).join('');
-  return `<p class="lead">${aimLead(v)}</p><div class="stack">
+  return `<p class="lead">${aimLead(v)}</p><div class="stack">${sensBlock(v)}
    <div class="cols2"><section><h2>Habilidades</h2>${skills}<div style="font-size:12px;color:var(--dim);margin-top:8px">La marca gris indica 70.</div></section>
     <div class="stack" style="gap:36px"><section><h2>Mira al aparecer el rival</h2><div class="split"><span style="flex:${p[0]};background:${ACC}"></span><span style="flex:${p[1]};background:${WARN}"></span><span style="flex:${p[2]};background:${BAD}"></span></div>
       <div class="trio"><div><b class="n">${p[0]}%</b><span>ya en la cabeza</span></div><div><b class="n">${p[1]}%</b><span>ajuste corto</span></div><div><b class="n">${p[2]}%</b><span>flick largo</span></div></div></section>
@@ -543,6 +568,37 @@ function aim(v){const h=v.hits,tot=Object.values(h).reduce((a,b)=>a+b,0)||1,mx=M
     <section><h2 style="margin-bottom:4px">Por arma</h2><div class="tbl" style="grid-template-columns:minmax(80px,1.3fr) repeat(4,minmax(50px,1fr))">
      <span class="h" style="padding-top:10px">Arma</span><span class="h r" style="padding-top:10px">1.ª bala</span><span class="h r" style="padding-top:10px">Sin frenar</span><span class="h r" style="padding-top:10px">Flick pasado</span><span class="h r" style="padding-top:10px">Kills</span>${w}</div></section></div>
    <section><h2>Fallos de aim</h2>${v.issue_html.Aim||'<div class="empty">Sin fallos claros de aim.</div>'}</section></div>`}
+const SENS_KEY='aimcoach-sens';
+function sensSaved(){try{return JSON.parse(localStorage.getItem(SENS_KEY)||'{}')}catch(_){return {}}}
+function sensPct(r){return r.verdict==='bajar'?-r.pct:r.verdict==='subir'?r.pct:0}
+function sensBlock(v){const r=v.sens;if(!r)return '';
+  const head={bajar:`Bájala un ${r.pct}%`,subir:`Súbela un ${r.pct}%`,mantener:'Déjala como está',pocos:'Faltan datos'}[r.verdict];
+  const col={bajar:WARN,subir:WARN,mantener:ACC,pocos:'var(--mut)'}[r.verdict];
+  const bar=(l,x,bad)=>x==null?'':`<div class="srow"><span>${l}</span><div class="mbar"><i style="width:${Math.min(100,x)}%;background:${x>=bad?WARN:'#8A8A8A'}"></i></div><b class="n" style="font-size:15px">${fmt(x,'%')}</b></div>`;
+  const sv=sensSaved();
+  return `<section class="sens"><div><h2 style="margin-bottom:4px">Tu sensibilidad</h2>
+    <div class="sv" style="color:${col}">${head}${r.confidence?`<span class="sconf">confianza ${r.confidence}</span>`:''}</div>
+    <ul class="sreasons">${r.reasons.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>
+    <div class="sbal">${bar('Te pasas del objetivo',r.over,28)}${bar('Te quedas corto',r.under,28)}${bar('Tiembla al ajustar',r.shaky,20)}</div>
+    <p class="chint">Medido en ${r.n} flicks de estas demos. La demo no guarda tu sensibilidad: se deduce de cómo mueves la mira.</p></div>
+   <div class="calc"><h3>Calcula tu valor</h3><div class="fl">
+     <div><label>Tu sensibilidad en CS2<input class="sensIn" inputmode="decimal" placeholder="1,25" value="${esc(sv.s||'')}"></label></div>
+     <div><label>DPI del ratón<input class="dpiIn" inputmode="numeric" placeholder="800" value="${esc(sv.d||'')}"></label></div></div>
+     <div class="cres" data-pct="${sensPct(r)}">${sensCalc(sensPct(r),sv.s,sv.d)}</div></div></section>`}
+function num(x){const v=parseFloat(String(x||'').replace(',','.'));return isFinite(v)&&v>0?v:null}
+function sensCalc(pct,s,d){s=num(s);d=num(d);
+  if(!s||!d)return '<div class="chint" style="margin:0">Escribe tu sensibilidad y tus DPI para ver el valor exacto. La sensibilidad está en Ajustes → Teclado/Ratón de CS2; los DPI, en el programa de tu ratón.</div>';
+  const cm=x=>41563.6/(x*d),ns=Math.round(s*(1+pct/100)*1000)/1000,f=(x,dd=2)=>x.toFixed(dd).replace('.',',');
+  const rango=c=>c<30?' · muy rápida':c>75?' · muy lenta':'';
+  return `<div class="kv"><span>Ahora</span><span><b class="n">${f(cm(s),0)} cm</b><small class="n">por vuelta · eDPI ${Math.round(s*d)}${rango(cm(s))}</small></span></div>
+    ${pct?`<div class="kv"><span>Recomendada</span><span><b class="n" style="color:var(--acc)">${f(cm(ns),0)} cm</b><small class="n">por vuelta · eDPI ${Math.round(ns*d)}</small></span></div>
+    <div class="ccmd"><code title="Copiar para la consola de CS2">sensitivity ${ns}</code><span class="chint" style="margin:0">Pégalo en la consola o ponlo en Ajustes.</span></div>
+    <p class="chint">Cámbiala de una vez y aguanta al menos una semana antes de juzgar: los primeros días siempre se siente rara.</p>`
+    :`<p class="chint" style="margin:0">La mayoría de profesionales juegan entre unos 35 y 70 cm por vuelta completa.</p>`}`}
+document.addEventListener('input',e=>{if(!e.target.matches('.sensIn,.dpiIn'))return;const box=e.target.closest('.calc');
+  const s=box.querySelector('.sensIn').value,d=box.querySelector('.dpiIn').value;try{localStorage.setItem(SENS_KEY,JSON.stringify({s,d}))}catch(_){}
+  document.querySelectorAll('.calc').forEach(c=>{if(c!==box){c.querySelector('.sensIn').value=s;c.querySelector('.dpiIn').value=d}const o=c.querySelector('.cres');o.innerHTML=sensCalc(+o.dataset.pct,s,d)})});
+
 function aimLead(v){const s=Object.fromEntries(v.scores);const best=[...v.scores].filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1]),worst=[...best].reverse();
   return best.length?`Tu punto fuerte: ${best[0][0].toLowerCase()} (${Math.round(best[0][1])}). Lo que más te cuesta: ${worst[0][0].toLowerCase()} (${Math.round(worst[0][1])}) y ${worst[1]?worst[1][0].toLowerCase()+' ('+Math.round(worst[1][1])+')':''}.`:''}
 

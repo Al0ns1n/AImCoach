@@ -21,7 +21,7 @@ from pathlib import Path
 warnings.filterwarnings("ignore")
 
 APP_NAME = "AImCoach"
-VERSION = "1.1.1"
+VERSION = "1.2.0"
 FROZEN = getattr(sys, "frozen", False)
 RES_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))   # recursos (ui, assets)
 APP_DIR = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent  # junto al .exe

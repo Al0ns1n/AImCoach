@@ -55,7 +55,11 @@ class Burst:
     fire_err: float | None = None        # error angular total al primer disparo
     body_tol: float | None = None
     overshoot: bool = False
+    undershoot: bool = False             # se paró antes de llegar y necesitó otro empujón en la misma dirección
     flick: bool = False
+    flick_deg: float | None = None       # cuánto tuvo que girar la mira
+    flick_peak_dps: float | None = None  # velocidad máxima de la mira en el flick (º/s)
+    settle_ratio: float | None = None    # recorrido / desplazamiento neto en el ajuste final (1 = limpio; >2 = tiembla)
     early: bool = False
     first_speed: float | None = None
     airborne: bool = False
@@ -111,6 +115,37 @@ class Analysis:
     damage: int = 0
     replays: dict = field(default_factory=dict)
     map_layers: dict = field(default_factory=dict)
+
+
+def _wrap(d):
+    return (d + 180.0) % 360.0 - 180.0
+
+
+def _undershoot(err: np.ndarray, tol: float) -> bool:
+    """La mira se para (casi quieta 2+ ticks) lejos del objetivo y luego sigue acercándose."""
+    init = err[0]
+    if init < 3 * tol:
+        return False
+    de = np.diff(err)
+    for k in range(1, len(de) - 2):
+        if err[k] > max(tol, 0.25 * init) and abs(de[k]) < 0.12 and abs(de[k + 1]) < 0.12:
+            if err[k:].min() < err[k] - tol:
+                return True
+    return False
+
+
+def _settle(me: dict, iv: int, n: int = 10):
+    """Temblor en el ajuste final: cuánto recorre la mira frente a lo que avanza de verdad."""
+    lo = max(iv - n, 0)
+    if iv - lo < 4:
+        return None
+    dy = _wrap(np.diff(me["yaw"][lo:iv + 1]))
+    dp = np.diff(me["pitch"][lo:iv + 1])
+    path = float(np.hypot(dy, dp).sum())
+    net = float(math.hypot(dy.sum(), dp.sum()))
+    if path < 0.3:            # quieta: no hay ajuste que medir
+        return None
+    return path / max(net, 0.15)
 
 
 def _angles_to(src: dict, dst: dict, i: int, j: int | None = None):
@@ -261,10 +296,17 @@ def analyze(demo: Demo, player: int) -> Analysis:
             if len(ys) > 2 and not np.isnan(ys).any():
                 sign0 = np.sign(ys[0])
                 crossed = np.nonzero(np.sign(ys) == -sign0)[0]
+                tol = max(1.5, math.degrees(math.atan2(14, max(dist, 1))))
                 if len(crossed):
                     after = np.abs(ys[crossed[0]:])
-                    tol = max(1.5, math.degrees(math.atan2(14, max(dist, 1))))
                     b.overshoot = after.max() > tol
+                else:
+                    b.undershoot = _undershoot(np.abs(ys), tol)
+                b.flick_deg = float(abs(ys[0]))
+                vy = np.abs(_wrap(np.diff(me["yaw"][spot_i:iv + 1])))
+                if len(vy):
+                    b.flick_peak_dps = float(vy.max() * TICKRATE)
+        b.settle_ratio = _settle(me, iv)
         b.early = (b.fire_err > max(3 * b.body_tol, 2.5)) and not hits_per_shot[0]
 
         if any(hits_per_shot):
@@ -384,6 +426,14 @@ def _metrics(A: Analysis):
     fl = [b for b in B if b.flick]
     M["flicks_n"] = len(fl)
     M["overshoot_pct"] = _pct(sum(b.overshoot for b in fl), len(fl))
+    M["undershoot_pct"] = _pct(sum(b.undershoot for b in fl), len(fl))
+    pk = [b.flick_peak_dps for b in fl if b.flick_peak_dps and b.wclass != "sniper"]
+    M["flick_peak_dps"] = float(np.median(pk)) if len(pk) >= 5 else None
+    big = [b.flick_peak_dps for b in fl if b.flick_peak_dps and (b.flick_deg or 0) >= 20]
+    M["flick_peak_big_dps"] = float(np.median(big)) if len(big) >= 4 else None
+    st = [b.settle_ratio for b in B if b.settle_ratio and b.wclass != "sniper"]
+    M["settle_ratio"] = float(np.median(st)) if len(st) >= 8 else None
+    M["settle_shaky_pct"] = _pct(sum(r > 2.2 for r in st), len(st)) if len(st) >= 8 else None
     M["early_pct"] = _pct(sum(b.early for b in B), len(B))
     rt = [b.reaction_ms for b in B if b.reaction_ms is not None and 0 < b.reaction_ms < 2500]
     td = [b.ttd_ms for b in B if b.ttd_ms is not None and 0 < b.ttd_ms < 3000]

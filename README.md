@@ -9,6 +9,7 @@
 ## Qué hace
 
 - **Aim:** colocación de mira al aparecer el rival, primera bala, spray bala a bala, flicks, tiempo hasta hacer daño y rendimiento por arma.
+- **Sensibilidad:** te dice si bajarla, subirla o dejarla según cómo mueves la mira (si te pasas en los flicks, si te quedas corto o si tiembla), y con tu sensibilidad y DPI te da el valor exacto y los cm por vuelta.
 - **Movimiento:** counter-strafe, velocidad al disparar, cómo asomas (de lado, con W o saltando), re-peeks y muertes corriendo o recargando.
 - **Decisiones:** duelos de apertura, trades, muertes sin apoyo, granadas sin usar, flashes a compañeros, clutches y zonas del mapa donde pierdes más.
 - **Jugadas animadas:** cada fallo se puede ver en 2D desde arriba, con el minimapa calculado a partir de la partida, los 10 jugadores, disparos, granadas, tus teclas y tu velocidad.
@@ -18,6 +19,8 @@
 Funciona con demos de Premier, matchmaking y FACEIT (`.dem`, `.dem.zst`, `.dem.gz`). Es un programa portable para Windows que se abre en su propia ventana y funciona sin internet.
 
 ![Pestaña de aim](docs/capturas/2-aim.png)
+
+![Recomendación de sensibilidad](docs/capturas/7-sensibilidad.png)
 
 ![Jugada animada](docs/capturas/4-jugada.png)
 
