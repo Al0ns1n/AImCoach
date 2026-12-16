@@ -66,6 +66,7 @@ move ".build\dist\AImCoach" "%APP%" >nul
 if errorlevel 1 goto :error
 if exist ".build\Datos" move ".build\Datos" "%APP%\Datos" >nul
 copy /y "%ROOT%LEEME.txt" "%APP%\LEEME.txt" >nul
+copy /y "%ROOT%codigo\AImCoach.exe.config" "%APP%\AImCoach.exe.config" >nul
 rmdir /s /q ".build"
 
 echo.

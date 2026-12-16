@@ -61,6 +61,7 @@ jobs:
         shell: bash
         run: |
           test -f "dist/AImCoach/AImCoach.exe"
+          find dist/AImCoach -iname "Python.Runtime.dll" | grep -q . || { echo "::error::Falta Python.Runtime.dll (la ventana no abriría)"; exit 1; }
           echo "OK: ejecutable creado"
 
       - name: Empaquetar
@@ -68,6 +69,7 @@ jobs:
         run: |
           $v = "${{ steps.v.outputs.version }}"
           Copy-Item LEEME.txt "codigo/dist/AImCoach/LEEME.txt"
+          Copy-Item codigo/AImCoach.exe.config "codigo/dist/AImCoach/AImCoach.exe.config"
           Compress-Archive -Path "codigo/dist/AImCoach" -DestinationPath "AImCoach-$v-Portable.zip" -CompressionLevel Optimal
           Get-Item "AImCoach-$v-Portable.zip" | Select-Object Name, Length
 

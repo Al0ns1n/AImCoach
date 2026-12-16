@@ -1,18 +1,10 @@
-**Modo Entreno**
-• Analiza las demos que grabas entrenando con `record` en la consola: aim_botz, mapas del Workshop, partidas con bots o deathmatch.
-• Cada sesión se guarda en tu historial: compara tus números con la sesión anterior y enseña tu evolución en gráficas.
-• Detecta tus fallos de técnica (disparar sin frenar, mira baja, flicks pasados, spray) y te da un ejercicio para la siguiente sesión.
+**Corrección**
+• Arreglado el error al abrir el programa en Windows («Failed to resolve Python.Runtime.Loader.Initialize»). Windows bloqueaba una pieza de la ventana por venir de un zip descargado: ahora el programa la desbloquea solo al arrancar.
+• Si la ventana no pudiera abrirse por otro motivo, sale un aviso claro con la solución en lugar de un error técnico.
 
-**Semana de entreno nueva**
-• Calendario con los 7 días, hoy marcado y los ejercicios de cada día en orden.
-• Marca lo que vas haciendo; se queda guardado.
+Si tenías la 1.1.0, descarga esta y sustituye la carpeta: tus informes de la carpeta Datos se conservan si la copias a la nueva.
 
-**Más rápido y más preciso**
-• Analiza unas 5 veces más rápido: una partida en unos 20 segundos.
-• Cuenta disparos fallados que antes se perdían, así que los números son más reales.
-• El disparo en salto se detecta con el dato directo de la demo.
-• Si una demo está dañada, avisa y sigue con las demás.
-
-**Más cómodo**
-• La lista de demos recientes enseña el mapa de cada una.
-• Cambia solo entre modo Partida y modo Entreno según la demo que elijas, y recuerda el último que usaste.
+**Lo nuevo de la 1.1**
+• Modo Entreno: analiza las demos que grabas con `record` (aim_botz, Workshop, bots o deathmatch) y te enseña si mejoras sesión a sesión.
+• Semana de entreno nueva, con el día de hoy marcado y casillas para lo que vas haciendo.
+• Unas 5 veces más rápido y con números más precisos.

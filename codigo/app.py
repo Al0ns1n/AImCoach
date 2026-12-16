@@ -21,7 +21,7 @@ from pathlib import Path
 warnings.filterwarnings("ignore")
 
 APP_NAME = "AImCoach"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 FROZEN = getattr(sys, "frozen", False)
 RES_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))   # recursos (ui, assets)
 APP_DIR = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent  # junto al .exe
@@ -356,7 +356,76 @@ def _limpiar():
         pass
 
 
+def desbloquear(carpeta: Path) -> int:
+    """Windows marca como «descargado de internet» todo lo que sale de un zip bajado de la web,
+    y .NET se niega a cargar DLL con esa marca (la ventana no abriría). Se la quitamos: es lo mismo
+    que el botón «Desbloquear» de las propiedades del archivo."""
+    if os.name != "nt" or not carpeta.is_dir():
+        return 0
+    n = 0
+    for raiz, _, archivos in os.walk(carpeta):
+        for a in archivos:
+            if a.lower().endswith((".dll", ".exe", ".pyd", ".config")):
+                try:
+                    os.remove(os.path.join(raiz, a) + ":Zone.Identifier")
+                    n += 1
+                except OSError:
+                    pass
+    return n
+
+
+def cargar_dotnet():
+    """Carga .NET Framework para la ventana antes que pywebview, para dar un error claro si falla."""
+    os.environ.pop("PYTHONNET_RUNTIME", None)
+    import pythonnet
+    pythonnet.load("netfx")
+
+
+def aviso_windows(titulo: str, texto: str):
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, texto, titulo, 0x10)
+    else:
+        print(f"{titulo}: {texto}", file=sys.stderr)
+
+
 def main():
+    if os.name == "nt":
+        desbloquear(APP_DIR)
+        try:
+            cargar_dotnet()
+        except Exception as e:
+            _guardar_error(e)
+            aviso_windows(f"{APP_NAME} no puede abrir su ventana",
+                          "Windows no deja cargar una pieza del programa (.NET Framework).\n\n"
+                          "Cómo arreglarlo:\n"
+                          "1. Cierra este aviso.\n"
+                          "2. Clic derecho en el zip que descargaste → Propiedades → marca «Desbloquear» → Aceptar.\n"
+                          "3. Borra la carpeta de AImCoach y vuelve a descomprimir el zip.\n\n"
+                          "Si sigue sin abrir, instala «.NET Framework 4.8» de Microsoft.\n\n"
+                          f"Detalle técnico guardado en: {DATA / 'error.log'}")
+            return
+    try:
+        _ventana()
+    except Exception as e:
+        _guardar_error(e)
+        aviso_windows(f"{APP_NAME} no puede abrir su ventana",
+                      "No se ha podido crear la ventana del programa.\n\n"
+                      "Si es la primera vez, instala «Microsoft Edge WebView2 Runtime» (gratis, de Microsoft) "
+                      "y vuelve a abrirlo.\n\n"
+                      f"Detalle técnico guardado en: {DATA / 'error.log'}")
+
+
+def _guardar_error(e: Exception):
+    try:
+        with open(DATA / "error.log", "a", encoding="utf-8") as f:
+            f.write(f"\n[{datetime.now():%Y-%m-%d %H:%M:%S}] {APP_NAME} {VERSION}\n")
+            f.write("".join(traceback.format_exception(type(e), e, e.__traceback__)))
+    except OSError:
+        pass
+
+
+def _ventana():
     import webview
     api = Api()
     window = webview.create_window(
