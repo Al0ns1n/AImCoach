@@ -21,7 +21,7 @@ from pathlib import Path
 warnings.filterwarnings("ignore")
 
 APP_NAME = "AImCoach"
-VERSION = "1.0.1"
+VERSION = "1.1.0"
 FROZEN = getattr(sys, "frozen", False)
 RES_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))   # recursos (ui, assets)
 APP_DIR = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent  # junto al .exe
@@ -126,11 +126,32 @@ def find_demos(limit: int = 40) -> list[dict]:
             st = os.stat(f)
         except OSError:
             continue
-        items.append(dict(path=f, name=os.path.basename(f), size=st.st_size, mtime=st.st_mtime,
+        grabada = os.path.basename(os.path.dirname(f)).lower() == "csgo"
+        items.append(dict(path=f, name=os.path.basename(f), size=st.st_size, mtime=st.st_mtime, rec=grabada, demo=True,
                           date=datetime.fromtimestamp(st.st_mtime).strftime("%d/%m %H:%M"),
-                          source="CS2" if "Counter-Strike" in f else "FACEIT / descarga" if re.search(r"\.(zst|gz|bz2)$", f) else os.path.basename(os.path.dirname(f))))
+                          source="Grabada con record" if grabada else "CS2" if "Counter-Strike" in f else "FACEIT / descarga" if re.search(r"\.(zst|gz|bz2)$", f) else os.path.basename(os.path.dirname(f))))
     items.sort(key=lambda x: -x["mtime"])
-    return items[:limit]
+    items = items[:limit]
+    _poner_mapa(items)
+    return items
+
+
+def _poner_mapa(items):
+    """Añade el mapa (y si parece entreno) leyendo solo la cabecera de cada .dem."""
+    from aimcoach.demo_loader import mapa_de
+    from aimcoach.entreno import AIM_MAPS
+    for it in items:
+        m = mapa_de(it["path"])
+        it["map"] = m.split("/")[-1] if m else None
+        it["train"] = bool(m and (AIM_MAPS.search(m) or m.startswith("workshop")))
+
+
+def _report_file(folder) -> Path:
+    try:
+        meta = json.loads((Path(folder) / "meta.json").read_text(encoding="utf-8"))
+        return Path(folder) / meta.get("report", "informe_aim.html")
+    except Exception:
+        return Path(folder) / "informe_aim.html"
 
 
 def history() -> list[dict]:
@@ -140,6 +161,7 @@ def history() -> list[dict]:
             m = json.loads(meta.read_text(encoding="utf-8"))
             m["dir"] = str(meta.parent)
             m["has_report"] = (meta.parent / m.get("report", "informe_aim.html")).exists()
+            m.setdefault("mode", "partida")
             out.append(m)
         except Exception:
             pass
@@ -187,7 +209,12 @@ class Api:
     def init(self):
         s = load_settings()
         return dict(version=VERSION, history=history(), last_player=s.get("last_player"),
-                    last_steamid=s.get("last_steamid"), data_dir=str(DATA))
+                    last_steamid=s.get("last_steamid"), last_mode=s.get("last_mode", "partida"), data_dir=str(DATA))
+
+    def set_mode(self, mode):
+        if mode in ("partida", "entreno"):
+            save_settings(last_mode=mode)
+        return True
 
     def status(self):
         with self._lock:
@@ -197,19 +224,14 @@ class Api:
         return find_demos()
 
     def pick_demos(self):
-        import webview
         types = ("Demos de CS2 (*.dem;*.zst;*.gz;*.bz2)", "Todos los archivos (*.*)")
         r = self._window.create_file_dialog(_dlg("OPEN"), allow_multiple=True, file_types=types)
         return self._describe(list(r or []))
 
     def pick_video(self):
-        import webview
         types = ("Vídeo (*.mp4;*.mkv;*.mov;*.avi;*.webm)", "Todos los archivos (*.*)")
         r = self._window.create_file_dialog(_dlg("OPEN"), allow_multiple=False, file_types=types)
         return r[0] if r else None
-
-    def describe(self, paths):
-        return self._describe(paths)
 
     def _describe(self, paths):
         from aimcoach.pipeline import is_demo
@@ -217,6 +239,7 @@ class Api:
         for p in paths:
             if os.path.isfile(p):
                 out.append(dict(path=p, name=os.path.basename(p), size=os.path.getsize(p), demo=is_demo(p)))
+        _poner_mapa([o for o in out if o["demo"]])
         return out
 
     def scan_players(self, paths):
@@ -228,7 +251,7 @@ class Api:
         return self._run("scan", job)
 
     def start_analysis(self, paths, steamid, player_name, video=None, sync_time=None):
-        from aimcoach.pipeline import run, safe_name, map_name
+        from aimcoach.pipeline import run, safe_name
         save_settings(last_player=player_name, last_steamid=str(steamid))
         sid = int(steamid)
 
@@ -244,8 +267,23 @@ class Api:
             return dict(dir=meta["dir"], report=meta["report_path"])
         return self._run("analysis", job)
 
+    def start_training(self, paths, steamid, player_name):
+        from aimcoach.pipeline import run_training, safe_name
+        save_settings(last_player=player_name, last_steamid=str(steamid))
+        sid = int(steamid)
+
+        def job():
+            stamp = datetime.now().strftime("%Y-%m-%d_%H%M")
+            out = ANALYSES / f"{stamp}_entreno_{safe_name(player_name)}"
+            k = 2
+            while out.exists():
+                out = ANALYSES / f"{stamp}_entreno_{safe_name(player_name)}_{k}"; k += 1
+            meta = run_training(paths, sid, str(out), str(DATA), self._progress)
+            return dict(dir=meta["dir"], report=meta["report_path"])
+        return self._run("analysis", job)
+
     def open_report(self, folder):
-        rep = Path(folder) / "informe_aim.html"
+        rep = _report_file(folder)
         if rep.exists():
             self._window.load_url(file_url(rep))
             return True
@@ -266,10 +304,10 @@ class Api:
             return False
 
     def export_report(self, folder):
-        import webview
-        src = Path(folder) / "informe_aim.html"
+        src = _report_file(folder)
         meta = json.loads((Path(folder) / "meta.json").read_text(encoding="utf-8"))
-        name = f"Informe aim {meta.get('player', '')} {' '.join(meta.get('maps', []))}.html".strip()
+        tipo = "entreno" if meta.get("mode") == "entreno" else "aim"
+        name = f"Informe {tipo} {meta.get('player', '')} {' '.join(meta.get('maps', []))}.html".strip()
         r = self._window.create_file_dialog(_dlg("SAVE"), save_filename=name,
                                             file_types=("Página HTML (*.html)",))
         if not r:
@@ -310,14 +348,23 @@ def _setup_drop(window, api: Api):
     window.events.loaded += on_loaded
 
 
+def _limpiar():
+    try:
+        from aimcoach.demo_loader import limpiar_temporales
+        limpiar_temporales(7)
+    except Exception:
+        pass
+
+
 def main():
     import webview
     api = Api()
     window = webview.create_window(
         APP_NAME, file_url(RES_DIR / "ui" / "app.html"), js_api=api,
-        width=1320, height=860, min_size=(1000, 680), background_color="#0e0f11", text_select=True)
+        width=1320, height=860, min_size=(1000, 680), background_color="#121212", text_select=True)
     api._window = window
     _setup_drop(window, api)
+    threading.Thread(target=_limpiar, daemon=True).start()
     icon = RES_DIR / "icono.ico"
     webview.start(private_mode=False, storage_path=str(DATA / ".webview"),
                   icon=str(icon) if icon.exists() else None)
@@ -331,6 +378,12 @@ def selftest(args):
     name = next((a for a in args if not os.path.isfile(a)), None)
     pl = next((x for x in players if name and x["name"].lower() == name.lower()), players[0])
     out = ANALYSES / f"selftest_{datetime.now():%H%M%S}"
+    if "--entreno" in sys.argv:
+        from aimcoach.pipeline import run_training
+        meta = run_training(demos, int(pl["steamid"]), str(out), str(DATA),
+                            progress=lambda f, m: print(f"{f * 100:5.1f}% {m}", flush=True))
+        print("OK", meta["report_path"], [t["title"] for t in meta["top"]], flush=True)
+        return
     meta = run(demos, int(pl["steamid"]), str(out), progress=lambda f, m: print(f"{f * 100:5.1f}% {m}", flush=True),
                map_cache=str(DATA / "mapas"))
     print("OK", meta["report_path"], [i.title for i in meta["issues"]], flush=True)
@@ -338,6 +391,6 @@ def selftest(args):
 
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
-        selftest([a for a in sys.argv[1:] if a != "--selftest"])
+        selftest([a for a in sys.argv[1:] if a not in ("--selftest", "--entreno")])
     else:
         main()

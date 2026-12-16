@@ -192,7 +192,7 @@ def diagnose(M: dict, W: dict | None = None, per_match: list[tuple[str, dict, di
             ["early"]))
 
     # ---------- spray ----------
-    s1, s24, s510 = M.get("spray_1", (None, 0)), M.get("spray_2_4", (None, 0)), M.get("spray_5_10", (None, 0))
+    s24, s510 = M.get("spray_2_4", (None, 0)), M.get("spray_5_10", (None, 0))
     if s510[1] >= 15 and s24[0] is not None and s510[0] is not None:
         drop = s510[0] / max(s24[0], 1)
         if drop < 0.6:

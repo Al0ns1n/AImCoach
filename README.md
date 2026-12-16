@@ -12,7 +12,8 @@
 - **Movimiento:** counter-strafe, velocidad al disparar, cómo asomas (de lado, con W o saltando), re-peeks y muertes corriendo o recargando.
 - **Decisiones:** duelos de apertura, trades, muertes sin apoyo, granadas sin usar, flashes a compañeros, clutches y zonas del mapa donde pierdes más.
 - **Jugadas animadas:** cada fallo se puede ver en 2D desde arriba, con el minimapa calculado a partir de la partida, los 10 jugadores, disparos, granadas, tus teclas y tu velocidad.
-- **Entreno:** una semana de rutina mecánica (unos 45 min al día) según tus fallos.
+- **Plan de entreno:** una semana de rutina mecánica (unos 45 min al día) según tus fallos.
+- **Modo Entreno:** analiza las demos que grabas entrenando (aim_botz, mapas del Workshop, partidas con bots o deathmatch), guarda cada sesión y te enseña si mejoras día a día y qué corregir de tu técnica.
 
 Funciona con demos de Premier, matchmaking y FACEIT (`.dem`, `.dem.zst`, `.dem.gz`). Es un programa portable para Windows que se abre en su propia ventana y funciona sin internet.
 
@@ -21,6 +22,10 @@ Funciona con demos de Premier, matchmaking y FACEIT (`.dem`, `.dem.zst`, `.dem.g
 ![Jugada animada](docs/capturas/4-jugada.png)
 
 ![Pestaña de decisiones](docs/capturas/3-decisiones.png)
+
+![Modo Entreno en la app](docs/capturas/5-modo-entreno.png)
+
+![Semana de entreno](docs/capturas/6-semana-entreno.png)
 
 ## Descargar
 
@@ -36,6 +41,20 @@ En **Releases**, descarga `AImCoach-X.Y.Z-Portable.zip`, descomprímelo donde qu
 2. Elige tu nombre en la partida.
 3. Espera unos 30–60 s por demo: el informe se abre dentro de la app.
 
+## Analizar tu entreno
+
+1. Antes de entrenar, abre la consola de CS2 y escribe `record entreno` (en deathmatch, cuando ya estés dentro del servidor).
+2. Al terminar, escribe `stop`. La demo se guarda en `game\csgo` y aparece en AImCoach como «Grabada con record».
+3. En la app, elige **Entreno**, marca la demo y analízala.
+
+El informe de entreno tiene tres pestañas:
+
+- **Sesión:** tus números comparados con la sesión anterior y con el objetivo, y qué trabajar en la siguiente.
+- **Progreso:** la evolución de cada métrica sesión a sesión (primera bala, kills a la cabeza, disparo sin frenar, mira en la cabeza, flicks, spray, tiempo hasta dañar, kills por minuto y precisión).
+- **Técnica:** los fallos de la sesión, cómo corregirlos y un ejercicio concreto para la próxima.
+
+Usa un nombre distinto cada día (`record entreno_martes`) para no sobrescribir la demo anterior.
+
 ## Estructura del repo
 
 | Carpeta | Qué hay |
@@ -47,9 +66,11 @@ En **Releases**, descarga `AImCoach-X.Y.Z-Portable.zip`, descomprímelo donde qu
 
 ## Compilar
 
-GitHub Actions lo compila solo: cada vez que cambia `VERSION` en `codigo/app.py`, crea la Release `vX.Y.Z` con el portable.
+GitHub Actions lo compila solo: cada vez que cambia `VERSION` en `codigo/app.py`, crea la Release `vX.Y.Z` con el portable y las notas de `NOVEDADES.md`.
 
 Para hacerlo en tu PC, con Python 3.12: doble clic en `CREAR PROGRAMA.bat`. Deja la carpeta `AImCoach` con el `.exe` dentro.
+
+Las novedades de cada versión van en `NOVEDADES.md`: salen en la Release y en el anuncio.
 
 ## Límites
 

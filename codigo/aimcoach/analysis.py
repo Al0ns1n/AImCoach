@@ -53,7 +53,6 @@ class Burst:
     place_h_units: float | None = None   # desplazamiento horizontal en unidades del juego
     place_v_units: float | None = None   # + = por debajo de la cabeza
     fire_err: float | None = None        # error angular total al primer disparo
-    head_tol: float | None = None        # radio angular de la cabeza a esa distancia
     body_tol: float | None = None
     overshoot: bool = False
     flick: bool = False
@@ -191,7 +190,8 @@ def analyze(demo: Demo, player: int) -> Analysis:
                 ey, ep, dist = _angles_to(me, d, iv)
                 err = math.hypot(ey, ep)
                 sp = demo.spotted_by(sid, player)
-                seen = sp is None or sp[max(i0 - 64, 0):i0 + 4].any()
+                # el «visto» de la demo es aproximado y llega tarde: si la mira está casi encima (<4º), cuenta igual
+                seen = sp is None or err < 4.0 or sp[max(i0 - 64, 0):i0 + 4].any()
                 if err < best_err and seen:
                     best, best_err = sid, err
             target = best
@@ -210,13 +210,13 @@ def analyze(demo: Demo, player: int) -> Analysis:
         vz = (me["Z"][i0] - me["Z"][ia]) / dt
         sp = math.hypot(vx, vy)
         b.first_speed = sp if (sp == sp and sp < 400) else None
-        b.airborne = bool(vz == vz and abs(vz) > 60)
+        # en el aire: el dato directo de la demo si lo trae; si no, por la velocidad vertical
+        b.airborne = bool(me["is_airborne"][i0]) if demo.has("is_airborne") else bool(vz == vz and abs(vz) > 60)
         b.scoped = bool(me["scoped"][iv] or me["scoped"][i0])
 
         ey, ep, dist = _angles_to(me, tgt, iv)
         b.distance = dist
         b.fire_err = math.hypot(ey, ep)
-        b.head_tol = math.degrees(math.atan2(5.5, max(dist, 1)))
         b.body_tol = math.degrees(math.atan2(15.0, max(dist, 1)))
 
         # momento de detección
@@ -309,7 +309,7 @@ def analyze(demo: Demo, player: int) -> Analysis:
     except Exception:
         pass
     try:
-        re_ = demo._event("round_end")
+        re_ = demo.round_ends
         won = lost = 0
         for t, w in zip(re_.tick, re_.winner.astype(str)):
             i = demo.idx(int(t))

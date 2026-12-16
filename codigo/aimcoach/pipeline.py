@@ -36,8 +36,11 @@ def list_players(paths: list[str], progress: Progress | None = None) -> list[dic
         if progress:
             progress(k / max(len(paths), 1), f"Leyendo jugadores ({k + 1} de {len(paths)})…")
         parser = DemoParser(descomprimir_si_hace_falta(p))
+        grabo = ""
         try:
-            maps.append(parser.parse_header().get("map_name", "?"))
+            hdr = parser.parse_header()
+            maps.append(hdr.get("map_name", "?"))
+            grabo = str(hdr.get("client_name") or "")
         except Exception:
             maps.append("?")
         info = parser.parse_player_info()
@@ -47,6 +50,8 @@ def list_players(paths: list[str], progress: Progress | None = None) -> list[dic
                 continue
             e = seen.setdefault(sid, {"steamid": str(sid), "name": str(r["name"]), "count": 0})
             e["count"] += 1
+            if grabo and grabo.lower() == str(r["name"]).lower() and "tv" not in grabo.lower():
+                e["pov"] = True   # quien grabó la demo con record
     out = sorted(seen.values(), key=lambda e: (-e["count"], e["name"].lower()))
     for e in out:
         e["in_all"] = e["count"] == len(paths)
@@ -118,14 +123,20 @@ def run(paths: list[str], player: int, out_dir: str, video: str | None = None, s
     """Analiza las demos y genera el informe. Devuelve un resumen (también se guarda en meta.json)."""
     p = progress or (lambda f, m: None)
     n = len(paths)
-    analyses, per_match, tactics, first_demo = [], [], [], None
+    analyses, per_match, tactics, first_demo, errores = [], [], [], None, []
     name = str(player)
     for k, path in enumerate(paths):
         slot = 0.85 / n
         start = 0.02 + k * slot
         what = f"partida {k + 1} de {n}" if n > 1 else "la partida"
-        d = _creep(p, start, start + slot * 0.6, f"Leyendo {what}…", lambda: Demo(path))
+        try:
+            d = _creep(p, start, start + slot * 0.6, f"Leyendo {what}…", lambda: Demo(path))
+        except Exception as e:
+            errores.append(f"{os.path.basename(path)}: no puedo leerla ({_motivo(e)})")
+            p(start + slot, errores[-1])
+            continue
         if player not in d.p:
+            errores.append(f"{os.path.basename(path)}: no apareces en esta partida")
             p(start + slot * 0.6, f"No apareces en la partida {k + 1}, la salto.")
             continue
         name = d.name_of(player)
@@ -147,7 +158,7 @@ def run(paths: list[str], player: int, out_dir: str, video: str | None = None, s
         else:
             del d
     if not analyses:
-        raise ValueError("Ese jugador no aparece en ninguna de las demos.")
+        raise ValueError("\n".join(errores) if errores else "Ese jugador no aparece en ninguna de las demos.")
 
     p(0.88, "Buscando tus fallos y preparando ejercicios…")
     # los momentos de movimiento y decisiones se suman a los de aim
@@ -204,9 +215,69 @@ def run(paths: list[str], player: int, out_dir: str, video: str | None = None, s
     return meta
 
 
+def _motivo(e: Exception) -> str:
+    t = str(e)
+    if isinstance(e, (MemoryError,)):
+        return "no hay memoria suficiente"
+    if isinstance(e, ValueError) and t:
+        return t
+    return "el archivo está dañado, incompleto o no es una demo de CS2"
+
+
 def map_name(m: str) -> str:
     return m.replace("de_", "").replace("cs_", "").capitalize()
 
 
 def safe_name(s: str) -> str:
     return re.sub(r"[^\w\- ]", "", s).strip() or "jugador"
+
+
+def run_training(paths: list[str], player: int, out_dir: str, data_dir: str,
+                 progress: Progress | None = None) -> dict:
+    """Modo Entreno: cada demo es una sesión. Las guarda en el historial y hace el informe de la última."""
+    from .entreno import analyze_session, save_sessions, load_history, diagnose, score
+    from .report_entreno import render as render_training
+    p = progress or (lambda f, m: None)
+    n = len(paths)
+    sesiones, errores, name = [], [], str(player)
+    for k, path in enumerate(paths):
+        start, slot = 0.02 + k * 0.9 / n, 0.9 / n
+        what = f"sesión {k + 1} de {n}" if n > 1 else "tu sesión"
+        try:
+            ses, a, _ = _creep(p, start, start + slot, f"Analizando {what}…", lambda: analyze_session(path, player))
+        except Exception as e:
+            errores.append(f"{os.path.basename(path)}: {e if isinstance(e, ValueError) else _motivo(e)}")
+            p(start + slot, errores[-1])
+            continue
+        name = a.name
+        ses["player"] = str(player)
+        ses["player_name"] = name
+        sesiones.append(ses)
+    if not sesiones:
+        raise ValueError(errores[0] if len(errores) == 1 else
+                         "No he podido analizar ninguna demo:\n" + "\n".join(errores) if errores else
+                         "No apareces en ninguna de esas demos.")
+    save_sessions(data_dir, sesiones)
+    hist = load_history(data_dir, player)
+    last = max(sesiones, key=lambda s: s["date"])
+    os.makedirs(out_dir, exist_ok=True)
+    p(0.95, "Generando el informe…")
+    report = os.path.join(out_dir, "informe_entreno.html")
+    render_training(last, hist, report, name)
+    issues, _ = diagnose(last)
+    sc = score(last)
+    meta = dict(
+        mode="entreno", player=name, steamid=str(player), date=datetime.now().isoformat(timespec="minutes"),
+        maps=[s["map"] for s in sesiones], kinds=[s["label"] for s in sesiones],
+        minutes=round(sum(s["minutes"] or 0 for s in sesiones)), kills=sum(s["kills"] for s in sesiones),
+        hs=last.get("hs"), first=last.get("first"), moving=last.get("moving"), kpm=last.get("kpm"),
+        score=round(sc) if sc is not None else None, sessions=len(hist),
+        top=[dict(title=i["title"], level=i["level"], cat="Entreno") for i in issues[:3]],
+        demos=[os.path.basename(x) for x in paths], report="informe_entreno.html",
+    )
+    with open(os.path.join(out_dir, "meta.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=1)
+    p(1.0, "¡Listo!")
+    meta["report_path"] = report
+    meta["dir"] = out_dir
+    return meta

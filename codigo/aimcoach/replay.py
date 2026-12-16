@@ -50,8 +50,6 @@ def _png_rgba(img: np.ndarray) -> bytes:
 
 
 REGION_RES = 1024
-NEUTRAL_TINTS = np.array([[96, 120, 150], [92, 132, 128], [128, 124, 96], [118, 104, 140], [140, 112, 100], [100, 128, 104]],
-                         np.float32)
 
 
 def _region_kind(name: str) -> str:
@@ -95,19 +93,15 @@ def _region_grid(X, Y, P, bx0, by0, span):
     return rid, [str(n) for n in names]
 
 
-def _shift_max(a, r, axis, op):
-    o = a.copy()
-    for k in range(1, r + 1):
-        o = op(o, np.roll(a, k, axis)); o = op(o, np.roll(a, -k, axis))
-    return o
-
-
 def _dilate(m, r):
-    return m if r <= 0 else _shift_max(_shift_max(m, r, 0, np.maximum), r, 1, np.maximum)
+    """Agranda la máscara r píxeles (cuadrado), con OpenCV."""
+    import cv2
+    return m if r <= 0 else cv2.dilate(np.ascontiguousarray(m, np.uint8), np.ones((2 * r + 1, 2 * r + 1), np.uint8))
 
 
 def _erode(m, r):
-    return m if r <= 0 else _shift_max(_shift_max(m, r, 0, np.minimum), r, 1, np.minimum)
+    import cv2
+    return m if r <= 0 else cv2.erode(np.ascontiguousarray(m, np.uint8), np.ones((2 * r + 1, 2 * r + 1), np.uint8))
 
 
 def _ortho(poly: np.ndarray, tol_deg: float = 14.0) -> np.ndarray:
@@ -219,7 +213,6 @@ def _render_map(H: np.ndarray, ZS: np.ndarray, rid=None, names=None, span: float
     rgb = np.repeat(g[..., None], 3, 2)
 
     zone = np.zeros((G, G), np.float32)
-    zpolys = []
     if rid is not None and G % rid.shape[0] == 0:
         ru = G // rid.shape[0]
         for k, nm in enumerate(names):
@@ -235,7 +228,6 @@ def _render_map(H: np.ndarray, ZS: np.ndarray, rid=None, names=None, span: float
             m = _erode(_dilate(m, u(48)), u(48))
             m = _dilate(_erode(m, u(40)), u(40)) & floor
             pz = _polys(m, eps, u(90) ** 2)
-            zpolys += pz
             a = _fill((G, G), pz) * 0.95
             rgb = rgb * (1 - a[..., None]) + np.array(col, np.float32) * a[..., None]
             zone = np.maximum(zone, a)

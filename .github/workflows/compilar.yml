@@ -8,6 +8,7 @@ on:
     paths:
       - "codigo/**"
       - ".github/workflows/compilar.yml"
+      - "NOVEDADES.md"
   workflow_dispatch:
 
 permissions:
@@ -78,13 +79,7 @@ jobs:
           name: AImCoach ${{ steps.v.outputs.version }}
           files: AImCoach-${{ steps.v.outputs.version }}-Portable.zip
           make_latest: true
-          body: |
-            Descarga `AImCoach-${{ steps.v.outputs.version }}-Portable.zip`, descomprímelo y abre `AImCoach.exe`. No hace falta instalar nada.
-
-            **Qué trae**
-            - Análisis de aim, movimiento y decisiones de tus demos de CS2 (Premier, MM y FACEIT).
-            - Jugadas animadas en 2D con minimapa calculado de la partida.
-            - Informe por mapa y semana de entreno mecánico.
+          body_path: NOVEDADES.md
 
       - name: Guardar el resultado
         if: steps.v.outputs.nueva != 'si'

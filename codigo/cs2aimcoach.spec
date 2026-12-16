@@ -5,7 +5,7 @@ from PyInstaller.utils.hooks import collect_all, collect_data_files
 datas = [("ui", "ui"), ("aimcoach/assets", "aimcoach/assets"), ("aimcoach/replay_player.js", "aimcoach"), ("icono.ico", ".")]
 binaries, hidden = [], ["aimcoach.pipeline", "aimcoach.analysis", "aimcoach.coaching",
                         "aimcoach.report", "aimcoach.video", "aimcoach.demo_loader", "zstandard",
-                        "aimcoach.tactics", "aimcoach.coaching_tactics", "aimcoach.replay",
+                        "aimcoach.tactics", "aimcoach.coaching_tactics", "aimcoach.replay", "aimcoach.entreno", "aimcoach.report_entreno",
                         "pyarrow", "pyarrow.lib", "pandas", "polars", "cv2"]
 for pkg in ("webview", "demoparser2", "imageio_ffmpeg", "polars"):
     d, b, h = collect_all(pkg)

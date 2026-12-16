@@ -22,6 +22,38 @@ TICK_PROPS = [
     "last_place_name", "FORWARD", "BACK", "LEFT", "RIGHT", "is_walking", "is_airborne", "is_bomb_planted",
 ]
 BOOL_PROPS = ["FORWARD", "BACK", "LEFT", "RIGHT", "is_walking", "is_airborne"]
+# todos los eventos que se usan, leídos de una sola pasada por la demo
+EVENTS = ["player_death", "player_hurt", "weapon_fire", "player_blind", "weapon_reload", "round_end",
+          "round_freeze_end", "smokegrenade_detonate", "inferno_startburn", "flashbang_detonate", "hegrenade_detonate"]
+
+
+TEMP_PREFIX = "aimcoach_"
+
+
+def limpiar_temporales(dias: float = 7) -> int:
+    """Borra las copias descomprimidas de demos FACEIT que llevan días sin usarse (ocupan cientos de MB)."""
+    import glob
+    import time
+    n = 0
+    limite = time.time() - dias * 86400
+    for pat in (f"{TEMP_PREFIX}*.dem", f"{TEMP_PREFIX}*.part", "cs2_aimcoach_*.dem"):
+        for f in glob.glob(os.path.join(tempfile.gettempdir(), pat)):
+            try:
+                if os.path.getmtime(f) < limite or os.path.basename(f).startswith("cs2_aimcoach_"):
+                    os.remove(f); n += 1
+            except OSError:
+                pass
+    return n
+
+
+def mapa_de(path: str) -> str | None:
+    """Mapa de la demo leyendo solo la cabecera (instantáneo en .dem; None en comprimidas)."""
+    if not path.lower().endswith(".dem"):
+        return None
+    try:
+        return DemoParser(path).parse_header().get("map_name") or None
+    except Exception:
+        return None
 
 
 def descomprimir_si_hace_falta(path: str) -> str:
@@ -29,9 +61,16 @@ def descomprimir_si_hace_falta(path: str) -> str:
     low = path.lower()
     if low.endswith(".dem"):
         return path
-    tmp = os.path.join(tempfile.gettempdir(), "cs2_aimcoach_" + os.path.basename(path).split(".")[0] + ".dem")
+    import hashlib
+    clave = hashlib.md5(f"{os.path.abspath(path)}|{os.path.getsize(path)}".encode()).hexdigest()[:10]
+    base = os.path.basename(path).split(".")[0][:60]
+    tmp = os.path.join(tempfile.gettempdir(), f"{TEMP_PREFIX}{base}_{clave}.dem")
     # reutiliza la copia descomprimida si ya existe y es más nueva que la original
     if os.path.exists(tmp) and os.path.getsize(tmp) > 0 and os.path.getmtime(tmp) >= os.path.getmtime(path):
+        try:
+            os.utime(tmp)
+        except OSError:
+            pass
         return tmp
     part = tmp + ".part"
     if low.endswith(".gz"):
@@ -66,26 +105,59 @@ def _to_sid(v) -> int:
         return 0
 
 
+def _empty_event() -> pd.DataFrame:
+    """Tabla vacía con las columnas que esperan los análisis (para demos sin ese evento)."""
+    cols = {"tick": "int64", "attacker_steamid": "int64", "user_steamid": "int64", "assister_steamid": "int64",
+            "weapon": "object", "headshot": "bool", "hitgroup": "object", "dmg_health": "int64",
+            "blind_duration": "float64", "winner": "object", "reason": "object", "x": "float64", "y": "float64",
+            "user_name": "object", "attacker_name": "object"}
+    return pd.DataFrame({c: pd.Series(dtype=t) for c, t in cols.items()})
+
+
+def bot_ids_from(ticks: pd.DataFrame) -> dict[str, int]:
+    """{nombre del bot: ID propio negativo}. Los bots no tienen SteamID (todos salen con 0)."""
+    if "name" not in ticks or not (ticks["steamid"] == 0).any():
+        return {}
+    names = sorted({str(n) for n in ticks.loc[ticks["steamid"] == 0, "name"].dropna().unique() if str(n).strip()})
+    return {n: -(k + 1) for k, n in enumerate(names)}
+
+
 class Demo:
     """Datos de la demo organizados por jugador y por tick para consultas rápidas."""
 
-    def __init__(self, path: str):
+    def __init__(self, path: str, training: bool = False):
         self.path = path
+        self.training = training
         self.parser = DemoParser(descomprimir_si_hace_falta(path))
         self.header = self.parser.parse_header()
         self.map_name = self.header.get("map_name", "?")
         self.players = self.parser.parse_player_info()
         self.players["steamid"] = self.players["steamid"].astype("int64")
 
-        avail = []
-        for prop in TICK_PROPS:
-            try:
-                self.parser.parse_ticks([prop], ticks=[1000])
-                avail.append(prop)
-            except Exception:
-                pass
-        ticks = self.parser.parse_ticks(avail)
+        try:
+            ticks = self.parser.parse_ticks(TICK_PROPS)
+        except Exception:
+            # alguna propiedad no existe en esta demo: se prueban una a una (más lento, pero raro)
+            avail = []
+            for prop in TICK_PROPS:
+                try:
+                    self.parser.parse_ticks([prop], ticks=[1000])
+                    avail.append(prop)
+                except Exception:
+                    pass
+            ticks = self.parser.parse_ticks(avail)
+        if ticks is None or not len(ticks):
+            raise ValueError("La demo está vacía o dañada: no tiene datos de jugadores.")
+        self._props = set(ticks.columns)
         ticks["steamid"] = ticks["steamid"].astype("int64")
+        # Los bots tienen todos SteamID 0: a cada uno le damos un ID propio (negativo) según su nombre
+        self.bot_ids = bot_ids_from(ticks)
+        if self.bot_ids:
+            m = ticks["steamid"] == 0
+            ticks.loc[m, "steamid"] = ticks.loc[m, "name"].map(self.bot_ids).fillna(0).astype("int64")
+            ticks = ticks[ticks["steamid"] != 0]
+            bots = pd.DataFrame({"name": list(self.bot_ids), "steamid": list(self.bot_ids.values())})
+            self.players = pd.concat([self.players[self.players.steamid != 0], bots], ignore_index=True)
         self.t0 = int(ticks["tick"].min())
         self.t1 = int(ticks["tick"].max())
         n = self.t1 - self.t0 + 1
@@ -116,26 +188,43 @@ class Demo:
         self.warmup = g["is_warmup_period"].fillna(False).astype(bool).to_numpy() if "is_warmup_period" in g else np.zeros(n, bool)
         self.bomb_planted = g["is_bomb_planted"].fillna(False).astype(bool).to_numpy() if "is_bomb_planted" in g else np.zeros(n, bool)
         self.freeze = g["is_freeze_period"].fillna(False).astype(bool).to_numpy() if "is_freeze_period" in g else np.zeros(n, bool)
+        if training:
+            # En los mapas de entreno el calentamiento suele durar toda la sesión: todo cuenta
+            self.warmup = np.zeros(n, bool)
+            self.freeze = np.zeros(n, bool)
 
+        try:
+            self._events = {n: df for n, df in self.parser.parse_events(EVENTS)}
+        except Exception:
+            self._events = {}
         self.deaths = self._event("player_death")
         self.hurts = self._event("player_hurt")
         self.fires = self._event("weapon_fire")
         self.blinds = self._event("player_blind")
         self.reloads = self._event("weapon_reload")
-        self.planted = self._event("bomb_planted")
         self.round_ends = self._event("round_end")
         fe = self._event("round_freeze_end")
         self.freeze_end_ticks = np.sort(fe["tick"].to_numpy()) if len(fe) else np.array([self.t0])
         self._spotted_cache: dict[tuple[int, int], np.ndarray] = {}
 
     def _event(self, name: str) -> pd.DataFrame:
-        try:
-            df = self.parser.parse_event(name)
-        except Exception:
-            return pd.DataFrame(columns=["tick"])
+        if name in getattr(self, "_events", {}):
+            df = self._events[name].copy()
+        else:
+            try:
+                df = self.parser.parse_event(name)
+            except Exception:
+                return _empty_event()
+        if df is None or not len(df):
+            return _empty_event()
         for c in ("attacker_steamid", "user_steamid", "assister_steamid"):
             if c in df:
                 df[c] = df[c].map(_to_sid).astype("int64")
+                nc = c.replace("_steamid", "_name")
+                if getattr(self, "bot_ids", None) and nc in df:
+                    m = df[c] == 0
+                    if m.any():
+                        df.loc[m, c] = df.loc[m, nc].map(self.bot_ids).fillna(0).astype("int64")
         return df
 
     def extra_event(self, name: str):
@@ -179,18 +268,10 @@ class Demo:
             return 0.0
         return (tick - prev[-1]) / TICKRATE
 
+    def has(self, prop: str) -> bool:
+        """¿Trae la demo esta propiedad por tick?"""
+        return prop in self._props
+
     def name_of(self, sid: int) -> str:
         r = self.players[self.players.steamid == sid]
         return str(r["name"].iloc[0]) if len(r) else str(sid)
-
-    def find_player(self, query: str) -> int | None:
-        q = query.strip().lower()
-        if q.isdigit() and int(q) in set(self.players.steamid):
-            return int(q)
-        exact = self.players[self.players["name"].str.lower() == q]
-        if len(exact):
-            return int(exact.steamid.iloc[0])
-        part = self.players[self.players["name"].str.lower().str.contains(q, regex=False)]
-        if len(part) == 1:
-            return int(part.steamid.iloc[0])
-        return None

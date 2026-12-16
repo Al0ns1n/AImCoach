@@ -25,17 +25,6 @@ _K = {
 }
 KIND = {k: (lbl, CAT_COLOR[cat], cat) for k, (lbl, cat) in _K.items()}
 CLS_NAME = {"rifle": "Rifle", "sniper": "AWP / Scout", "pistola": "Pistola", "smg": "Subfusil"}
-ISSUE_ICON = {
-    "placement_low": "crosshair", "placement_high": "crosshair", "placement_side": "crosshair",
-    "counter_strafe": "move", "airborne": "move", "irregular": "wave", "first_bullet": "bullet",
-    "early": "bullet", "overshoot": "flick", "spray": "spray", "long_spray": "spray", "slow_ttd": "clock",
-    "duel_lost": "skull", "awp_close": "scope", "awp_acc": "scope",
-    "hold_bad": "shield", "wpeek": "move", "jumppeek": "move", "repeek": "repeat", "running": "move",
-    "crouch": "move", "reload": "bullet", "alone": "team", "trade": "team", "nades": "nade",
-    "teamflash": "flash", "early": "clock", "opening": "skull", "flank": "eye", "clutch": "target",
-}
-
-
 ASSET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
 
@@ -221,12 +210,12 @@ def render(A, issues, good, routine, out_path: str, has_video: bool, W: dict | N
     elif per_match and per_match[0][4]:
         views[0]["tm"] = per_match[0][4]
 
-    days = []
-    for d in routine:
-        tot = sum(b.minutes for b in d["blocks"])
-        blocks = "".join(f'<li><span>{E(b.name)}</span><span class="n">{b.minutes}′</span><p>{E(b.how)}</p></li>' for b in d["blocks"])
-        days.append(f'<div class="day"><div class="dh"><b>{d["day"]}</b><span class="n">{tot} min</span></div>'
-                    f'<div class="df">{E(d["focus"])}</div><ul>{blocks}</ul></div>')
+    def kind(i, b):
+        n = b.name.lower()
+        return "warm" if i == 0 and "calent" in n else "dm" if "deathmatch" in n else "test" if "benchmark" in n else "drill"
+    week = [dict(day=d["day"], focus=d["focus"],
+                 blocks=[dict(name=b.name, min=b.minutes, how=b.how, kind=kind(i, b)) for i, b in enumerate(d["blocks"])])
+            for d in routine]
 
     src = per_match if multi else [(map_label(A.map_name), A, W, issues, TM, cats, good)]
     matches = []
@@ -237,14 +226,11 @@ def render(A, issues, good, routine, out_path: str, has_video: bool, W: dict | N
                             k=a.kills, d=len(a.deaths), hs=a.metrics.get("hs_kill_pct"), adr=a.metrics.get("adr"),
                             ov=overall(ct), rounds=a.rounds,
                             results="".join(a.round_results.get(r, "-") for r in range(1, a.rounds + 1))))
-    today = routine[0] if routine else None
     meta = dict(name=A.name, matches=matches, date=datetime.now().strftime("%d/%m/%Y"),
-                today=None if not today else dict(day=today["day"], focus=today["focus"],
-                                                  blocks=[dict(name=b.name, min=b.minutes) for b in today["blocks"]]))
+                stamp=datetime.now().strftime("%Y%m%d%H%M"), week=week)
 
     doc = (TEMPLATE
            .replace("{{NAME}}", E(A.name))
-           .replace("{{ROUTINE}}", "".join(days))
            .replace("{{MULTI}}", "true" if multi else "false")
            .replace("{{KINDS}}", json.dumps(KIND)).replace("{{CATCOLOR}}", json.dumps(CAT_COLOR))
            .replace("{{META}}", json.dumps(meta).replace("</", "<\\/"))
@@ -373,13 +359,42 @@ code.ok{color:var(--acc);border-color:var(--acc)}
 .dot{width:12px;height:12px;border-radius:3px;cursor:pointer}.dot:hover{outline:2px solid #fff}
 .half{border-left:1px dashed #333;padding-left:3px}
 /* entreno */
-.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;border-top:1px solid var(--line)}
-@media(max-width:1000px){.week{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.day{padding:16px 16px 16px 0;border-bottom:1px solid var(--line)}
-.day .dh{display:flex;justify-content:space-between;align-items:baseline}.day .dh span{color:var(--dim);font-size:13px}
-.day .df{font-weight:600;color:var(--acc);margin:6px 0 10px;font-size:14px;line-height:1.3}
-.day ul{list-style:none;margin:0;padding:0}.day li{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px;color:var(--sub)}
-.day li p{display:none}.day li:hover p{display:block;grid-column:1/-1;margin:0;color:var(--dim);font-size:12.5px}
+/* semana de entreno */
+.wkstrip{display:grid;grid-template-columns:repeat(7,minmax(118px,1fr));gap:8px;overflow-x:auto;padding:2px 2px 6px}
+.wd{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;min-height:132px;padding:12px;border:1px solid var(--line2);border-radius:6px;background:#141414;transition:border-color .15s,background .15s}
+.wd:hover{border-color:#3A3A3A;background:#171717}
+.wd:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wd.on{border-color:var(--acc);background:#16201A}
+.wd .wt{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:15px}
+.wd .hoy{font-size:11px;font-weight:600;color:#0E0E0E;background:var(--acc);border-radius:3px;padding:1px 6px}
+.wd .wf{font-size:13px;line-height:1.3;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:34px}
+.wd .wb{display:flex;gap:2px;height:5px;border-radius:3px;overflow:hidden;margin-top:auto}
+.wd .wm{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut)}
+.wd .wm .ok{color:var(--acc);font-weight:600}
+.wleg{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0 0;font-size:12.5px;color:var(--mut)}
+.wleg span{display:inline-flex;align-items:center;gap:6px}.wleg i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.wkday{margin-top:34px}
+.wkh{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.wkh h3{margin:0;font-size:26px;line-height:1.1}.wkh .wkf{color:var(--acc);font-weight:600;margin-top:4px}
+.wkh .wkr{margin-left:auto;display:flex;align-items:center;gap:16px;color:var(--mut);font-size:14px}
+.wkh .wkr b{color:var(--text)}.wkh .wkr>span{white-space:nowrap}
+.wprog{width:120px;height:5px;background:var(--track);border-radius:3px;overflow:hidden}.wprog i{display:block;height:100%;background:var(--acc)}
+ol.wsteps{list-style:none;margin:0;padding:0;counter-reset:ws}
+.wsteps li{counter-increment:ws;display:grid;grid-template-columns:28px 3px minmax(0,1fr) auto;gap:14px;align-items:start;padding:16px 0;border-bottom:1px solid var(--line)}
+.wsteps li:before{content:counter(ws);width:26px;height:26px;border-radius:50%;border:1px solid #333;display:grid;place-items:center;font-size:12.5px;font-weight:600;color:var(--mut)}
+.wsteps .kb{align-self:stretch;border-radius:2px}
+.wsteps .wn{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.wsteps .wn b{font-size:16px;font-weight:600}
+.wsteps .wn span{font-size:13px;color:var(--mut)}
+.wsteps p{margin:4px 0 0;color:var(--sub);font-size:14px;max-width:760px}
+.wsteps li.done b{color:var(--mut);text-decoration:line-through;text-decoration-color:#555}
+.wsteps li.done p{color:var(--dim)}
+.wsteps li.done:before{content:"✓";background:var(--acc);border-color:var(--acc);color:#0E0E0E}
+.wchk{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--mut);padding:6px 10px;border:1px solid #333;border-radius:4px;white-space:nowrap}
+.wchk:hover{border-color:var(--acc)}.wchk:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wchk[aria-checked="true"]{color:var(--acc);border-color:rgba(31,203,106,.5)}
+.wchk i{width:14px;height:14px;border:1.5px solid #555;border-radius:3px;display:grid;place-items:center;font-style:normal;font-size:11px;line-height:1}
+.wchk[aria-checked="true"] i{background:var(--acc);border-color:var(--acc);color:#0E0E0E}
+@media(max-width:640px){.wsteps li{grid-template-columns:26px 3px minmax(0,1fr)}.wsteps .wchk{grid-column:3;justify-self:start}.wkh .wkr{margin-left:0;width:100%;flex-wrap:wrap;gap:10px 14px}.wprog{flex:1;min-width:80px}}
 .tbar{display:flex;gap:2px;height:6px;border-radius:3px;overflow:hidden}
 .tlab{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:12px;margin-top:12px}
 .tlab div{border-left:2px solid var(--c);padding-left:8px;font-size:13px;line-height:1.3}.tlab b{display:block;font-size:15px}.tlab span{color:var(--mut)}
@@ -435,7 +450,6 @@ code.ok{color:var(--acc);border-color:var(--acc)}
 </div></header>
 <div id="views"></div>
 <div class="wrap foot">Datos de la demo a 64 ticks por segundo. La nota (0–100) y el nivel (1–10) son una escala propia y orientativa, no la de FACEIT ni la de Valve. Los objetivos son los umbrales que usa el programa para detectar fallos. Movimiento y decisiones se miden con reglas sencillas: señalan patrones a revisar en la demo.</div>
-<template id="routine-tpl">{{ROUTINE}}</template>
 <div id="tip"></div>
 <div id="rp" hidden><div class="rp-box">
   <div class="rp-main"><canvas id="rp-cv"></canvas>
@@ -488,10 +502,12 @@ function resumen(v){const t=v.tm||{},k=v.kpi,c=v.cats||{},isG=v.id==='general';
     ${ms.map(m=>{const rc=m.res==='win'?ACC:m.res==='loss'?BAD:'var(--mut)';const rr=m.results.split('').map((x,i)=>`<i class="${x}${i===12?' s':''}"></i>`).join('');
       return `<div class="mrow" data-go="${m.id}"><span class="c" style="background:${rc};margin:14px 0;padding:0;border:0;border-radius:2px"></span><span class="c"><b>${esc(m.name)}</b><div class="rnds">${rr}</div></span>
       <span class="c n" style="color:${rc};font-weight:700">${m.won+m.lost?m.won+' : '+m.lost:'–'}</span><span class="c r n">${m.k}–${m.d}</span><span class="c r n">${fmt(m.adr)}</span><span class="c r n">${fmt(m.hs,'%')}</span><span class="c r n" style="font-weight:700;color:${sc(m.ov)}">${fmt(m.ov)}</span></div>`}).join('')}</div>`;
-  const T=META.today;
-  const today=isG&&T?`<section><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>Entreno de hoy</h2><span class="n" style="color:var(--mut)">${T.blocks.reduce((a,b)=>a+b.min,0)} min</span></div>
-    <div class="tbar">${T.blocks.map((b,i)=>`<span style="flex:${b.min};background:${i===0||i===T.blocks.length-1?'#5A5A5A':ACC}"></span>`).join('')}</div>
-    <div class="tlab">${T.blocks.map((b,i)=>`<div style="--c:${i===0||i===T.blocks.length-1?'#5A5A5A':ACC}"><b class="n">${b.min} min</b><span>${esc(b.name)}</span></div>`).join('')}</div></section>`:'';
+  const T=WEEK[HOY];
+  const today=isG&&T?`<section><div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><h2>Entreno de hoy, ${esc(T.day.toLowerCase())}</h2><span class="n" style="color:var(--mut)">${dayMin(T)} min</span></div>
+    <div class="cap" style="color:var(--acc);font-weight:600">${esc(T.focus)}</div>
+    <div class="tbar">${T.blocks.map(b=>`<span style="flex:${b.min};background:${KC[b.kind]}"></span>`).join('')}</div>
+    <div class="tlab">${T.blocks.map(b=>`<div style="--c:${KC[b.kind]}"><b class="n">${b.min} min</b><span>${esc(b.name)}</span></div>`).join('')}</div>
+    <button class="vbtn" data-pane="train" style="margin-top:16px">Ver la semana</button></section>`:'';
   const areas=[['Aim','aim',CATC.Aim],['Movimiento','mov',CATC.Movimiento],['Decisiones','dec',CATC.Decisiones]].map(([n,key,cc])=>{const fi=(v.issue_html[n]||'').match(/<b>(.*?)<\/b>/);
     return `<div class="area" data-pane="${key}" role="button" tabindex="0"><div class="ah"><span>${n}</span><b class="n">${c[key]==null?'–':Math.round(c[key])}</b></div>
     <div class="mbar"><i style="width:${c[key]||0}%;background:${cc}"></i><span class="t"></span></div><div class="an">${fi?fi[1]:'Sin fallos claros'}</div></div>`}).join('');
@@ -565,6 +581,33 @@ function dec(v){const t=v.tm||{};if(t.duels==null)return `<section><h2>Fallos de
      <span class="c" style="padding-left:16px;display:flex;align-items:center"><span style="position:relative;flex:1;height:6px;background:var(--track);border-radius:3px"><i style="position:absolute;top:0;bottom:0;border-radius:3px;${d>=0?`left:50%;width:${w}%;background:${ACC}`:`right:50%;width:${w}%;background:${BAD}`}"></i><i style="position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:#555"></i></span></span>`}).join('')}</div></section>`:''}
    <section><h2>Fallos de decisión</h2>${v.issue_html.Decisiones||'<div class="empty">Sin fallos claros de decisión.</div>'}</section></div>`}
 
+/* semana de entreno */
+const WEEK=META.week||[],HOY=(new Date().getDay()+6)%7;
+const KC={warm:'#5A5A5A',drill:'#1FCB6A',dm:'#4EA1FF',test:'#A78BFA'},KN={warm:'Calentamiento',drill:'Ejercicio',dm:'Deathmatch',test:'Prueba de la semana'};
+const DK='aimcoach-semana-'+META.stamp,MEM={};
+let selDay=Math.min(HOY,Math.max(WEEK.length-1,0));
+const dayMin=d=>d.blocks.reduce((a,b)=>a+b.min,0);
+function getDone(i){try{const v=localStorage.getItem(DK+'-'+i);if(v)return JSON.parse(v)}catch(_){}return MEM[i]||[]}
+function setDone(i,arr){MEM[i]=arr;try{localStorage.setItem(DK+'-'+i,JSON.stringify(arr))}catch(_){}}
+function wdCard(d,i){const done=getDone(i).length,n=d.blocks.length;
+  return `<button class="wd${i===selDay?' on':''}" data-d="${i}" role="tab" aria-selected="${i===selDay}" aria-label="${esc(d.day)}: ${esc(d.focus)}, ${dayMin(d)} minutos">
+    <span class="wt">${esc(d.day.slice(0,3))}${i===HOY?'<span class="hoy">Hoy</span>':''}</span><span class="wf">${esc(d.focus)}</span>
+    <span class="wb">${d.blocks.map(b=>`<i style="flex:${b.min};background:${KC[b.kind]}"></i>`).join('')}</span>
+    <span class="wm"><span class="n">${dayMin(d)} min</span><span class="n ${done===n?'ok':''}">${done===n?'✓ Hecho':done?`${done} de ${n}`:''}</span></span></button>`}
+function wdDetail(i){const d=WEEK[i];if(!d)return '';const done=getDone(i),n=d.blocks.length,all=done.length===n;
+  return `<div class="wkh"><div><h3>${esc(d.day)}</h3><div class="wkf">${esc(d.focus)}</div></div>
+    <div class="wkr"><span><b class="n">${dayMin(d)} min</b></span><span class="n">${done.length} de ${n} hechos</span><span class="wprog"><i style="width:${done.length/n*100}%"></i></span>
+    <button class="wchk" id="wkall" role="checkbox" aria-checked="${all}"><i>${all?'✓':''}</i>${all?'Día hecho':'Marcar todo'}</button></div></div>
+    <ol class="wsteps">${d.blocks.map((b,k)=>{const ok=done.includes(k);return `<li class="${ok?'done':''}"><span class="kb" style="background:${KC[b.kind]}"></span>
+      <div><div class="wn"><b>${esc(b.name)}</b><span class="n">${b.min} min · ${KN[b.kind]}</span></div><p>${esc(b.how)}</p></div>
+      <button class="wchk" data-k="${k}" role="checkbox" aria-checked="${ok}" aria-label="Marcar ${esc(b.name)} como hecho"><i>${ok?'✓':''}</i>${ok?'Hecho':'Marcar'}</button></li>`}).join('')}</ol>`}
+function semana(){if(!WEEK.length)return '<div class="empty">Sin plan de entreno.</div>';
+  return `<h2>Tu semana de entreno</h2><div class="cap">Unos 45 minutos de entreno mecánico al día, centrado en tus fallos. Elige un día para ver sus ejercicios en orden y márcalos al terminar. Graba cada sesión con <code>record entreno</code> en la consola y analízala en el modo Entreno de la app para ver si mejoras.</div>
+    <div class="wkstrip" role="tablist" aria-label="Días de la semana">${WEEK.map(wdCard).join('')}</div>
+    <div class="wleg">${Object.keys(KC).filter(k=>WEEK.some(d=>d.blocks.some(b=>b.kind===k))).map(k=>`<span><i style="background:${KC[k]}"></i>${KN[k]}</span>`).join('')}</div>
+    <section class="wkday" id="wkday" role="tabpanel">${wdDetail(selDay)}</section>`}
+function redrawWeek(){const st=document.querySelector('.wkstrip');if(st)st.innerHTML=WEEK.map(wdCard).join('');const dd=document.getElementById('wkday');if(dd)dd.innerHTML=wdDetail(selDay)}
+
 function timeline(v){const n=Math.max(v.rounds,...v.moments.map(m=>m.round),1),cols=[];
   for(let r=1;r<=n;r++){const ms=v.moments.map((m,i)=>[m,i]).filter(([m])=>m.round===r);
     cols.push(`<div class="rc${r===13?' half':''}"><span class="rn">${r}</span><span class="rr ${v.results[r]||''}"></span>${ms.slice(0,5).map(([m,i])=>`<span class="dot" data-i="${i}" style="background:${(KINDS[m.kind]||['','#888'])[1]}"></span>`).join('')}</div>`)}
@@ -583,7 +626,7 @@ function renderView(v){const el=document.createElement('div');el.className='view
   el.innerHTML=header(v)+`<main class="wrap">
    <div class="pane on" data-pane="res">${resumen(v)}</div><div class="pane" data-pane="aim">${aim(v)}</div><div class="pane" data-pane="mov">${mov(v)}</div>
    <div class="pane" data-pane="dec">${dec(v)}</div><div class="pane" data-pane="plays">${plays(v)}</div>
-   ${v.id==='general'?`<div class="pane" data-pane="train"><h2>Tu semana de entreno</h2><div class="cap">Entreno mecánico de unos 45 minutos al día. Pasa el ratón por un ejercicio para ver cómo se hace.</div><div class="week">${document.getElementById('routine-tpl').innerHTML}</div></div>`:''}</main>`;
+   ${v.id==='general'?`<div class="pane" data-pane="train">${semana()}</div>`:''}</main>`;
   return el}
 
 /* navegación */
@@ -596,9 +639,15 @@ function go(id){const pane=curPane;document.querySelectorAll('.view').forEach(e=
   document.querySelectorAll('#vsel button').forEach(b=>b.classList.toggle('on',b.dataset.go===id));
   if(!cur().querySelector(`.pane[data-pane="${pane}"]`))curPane='res';setPane(curPane);window.scrollTo({top:0})}
 function setPane(id){curPane=id;const v=cur();v.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.dataset.pane===id));
-  v.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.pane===id))}
+  v.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.pane===id));
+  if(id==='train'){const w=v.querySelector('.wd.on'),st=v.querySelector('.wkstrip');if(w&&st)st.scrollLeft=Math.max(0,w.offsetLeft-st.offsetLeft-8)}}
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-rp]'))return;
+  const wd=e.target.closest('.wd');if(wd){selDay=+wd.dataset.d;redrawWeek();return}
+  const wc=e.target.closest('.wchk');if(wc){let done=getDone(selDay).slice();
+    if(wc.id==='wkall')done=done.length===WEEK[selDay].blocks.length?[]:WEEK[selDay].blocks.map((_,k)=>k);
+    else{const k=+wc.dataset.k;done=done.includes(k)?done.filter(x=>x!==k):done.concat(k)}
+    setDone(selDay,done);redrawWeek();return}
   const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
   const p=e.target.closest('[data-pane]:not(.pane)');if(p){setPane(p.dataset.pane);if(!p.closest('.tabs'))window.scrollTo({top:cur().querySelector('.tabs').getBoundingClientRect().top+scrollY-70,behavior:'smooth'});return}
   const c=e.target.closest('code');if(c){try{navigator.clipboard.writeText(c.textContent)}catch(_){};c.classList.add('ok');setTimeout(()=>c.classList.remove('ok'),1200);return}
@@ -607,7 +656,8 @@ document.addEventListener('click',e=>{
     if(mm&&mm.rp&&RP[mm.rp]&&window.openReplay){window.openReplay(mm.rp,vv.moments.filter(x=>x.rp&&RP[x.rp]).map(x=>x.rp));return}
     setPane('plays');const m=document.getElementById(`mom-${vv.id}-${d.dataset.i}`);if(m)setTimeout(()=>m.scrollIntoView({behavior:'smooth',block:'center'}),60)}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.area'))e.target.click()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.area'))e.target.click();
+  if(e.target.matches('.wd')&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){e.preventDefault();selDay=(selDay+(e.key==='ArrowRight'?1:WEEK.length-1))%WEEK.length;redrawWeek();document.querySelector(`.wd[data-d="${selDay}"]`).focus()}});
 document.addEventListener('mousemove',e=>{const d=e.target.closest('.dot');if(!d){tip.style.display='none';return}
   const vv=VIEWS.find(x=>'view-'+x.id===cur().id),m=vv.moments[+d.dataset.i];
   tip.innerHTML=`<b>${(KINDS[m.kind]||[m.kind])[0]}</b><br>Ronda ${m.round}, segundo ${m.secs}<br><span style="color:#8A8A8A">${esc(m.detail)}</span>`;tip.style.display='block';

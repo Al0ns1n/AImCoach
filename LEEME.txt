@@ -58,9 +58,25 @@ En el informe:
   - "Guardar copia" exporta el informe para pasárselo a alguien.
 
 
+ANALIZAR TU ENTRENO
+-------------------
+
+1. Antes de entrenar (aim_botz, mapas del Workshop, bots o deathmatch),
+   abre la consola de CS2 y escribe:  record entreno
+   En deathmatch, hazlo cuando ya estés dentro del servidor.
+2. Al terminar, escribe:  stop
+3. En AImCoach elige "Entreno", marca la demo ("Grabada con record") y
+   pulsa "Analizar mi entreno".
+
+Cada demo cuenta como una sesión y se guarda en tu historial: en la pestaña
+Progreso ves si mejoras. Usa un nombre distinto cada día
+(record entreno_martes) para no sobrescribir la anterior.
+
+
 DÓNDE ESTÁN LAS DEMOS
 ---------------------
 
+  Grabadas con record:  Steam\steamapps\common\Counter-Strike Global Offensive\game\csgo\
   Premier / MM:  Steam\steamapps\common\Counter-Strike Global Offensive\game\csgo\replays\
   FACEIT:        se descargan desde la sala de la partida.
 

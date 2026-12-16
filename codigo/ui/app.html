@@ -60,6 +60,18 @@ main{overflow-y:auto;position:relative;min-height:0}
 h1{font-size:32px;font-weight:700;line-height:1.15;margin:0 0 6px}
 .lead{color:var(--muted);margin:0 0 24px;max-width:620px}
 .screen{display:none}.screen.on{display:block}
+.modes{display:inline-flex;gap:2px;background:var(--s2);border:1px solid var(--line2);border-radius:6px;padding:3px;margin-bottom:22px}
+.modes button{all:unset;cursor:pointer;padding:7px 16px;border-radius:4px;font-weight:600;font-size:14px;color:var(--muted)}
+.modes button.on{background:#2A2A2A;color:var(--text)}
+.modes button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.howto{border:1px solid var(--line2);border-radius:6px;padding:16px 18px;margin:0 0 22px;display:none}
+.howto.on{display:block}
+.howto b{display:block;font-size:15px;margin-bottom:6px}
+.howto ol{margin:0;padding-left:20px;color:var(--sub);font-size:14px}.howto li{margin:4px 0}
+.howto code{font-family:var(--ui);font-weight:600;color:var(--text);background:var(--s3);border-radius:3px;padding:1px 6px;user-select:text}
+.hbadge{display:inline-block;font-size:11.5px;font-weight:600;color:var(--acc);border:1px solid rgba(31,203,106,.4);border-radius:3px;padding:0 5px;margin-right:6px;vertical-align:1px}
+.src.rec{color:var(--acc)}
+.row .mp{font-size:12.5px;color:var(--sub);text-transform:capitalize}.row .mp.tr{color:var(--acc)}
 
 .drop{position:relative;border:1px dashed #3A3A3A;border-radius:6px;background:var(--s1);padding:40px 24px;text-align:center;transition:.15s}
 .drop.over{border-color:var(--acc);background:rgba(31,203,106,.06)}
@@ -150,8 +162,13 @@ h1{font-size:32px;font-weight:700;line-height:1.15;margin:0 0 6px}
   <!-- 1. DEMOS -->
   <section class="screen" id="s1">
     <div class="kicker">Paso 1</div>
-    <h1>¿Qué partidas analizamos?</h1>
-    <p class="lead">Añade una o varias demos. Con 3–5 partidas el diagnóstico es mucho más fiable. Valen las de Premier y matchmaking (.dem) y las de FACEIT (.dem.zst / .dem.gz).</p>
+    <div class="modes" id="modes" role="group" aria-label="Qué quieres analizar"><button data-m="partida" class="on">Partida</button><button data-m="entreno">Entreno</button></div>
+    <h1 id="s1title">¿Qué partidas analizamos?</h1>
+    <p class="lead" id="s1lead">Añade una o varias demos. Con 3–5 partidas el diagnóstico es mucho más fiable. Valen las de Premier y matchmaking (.dem) y las de FACEIT (.dem.zst / .dem.gz).</p>
+    <div class="howto" id="howto"><b>Cómo grabar tu entreno</b><ol>
+      <li>Antes de empezar, abre la consola de CS2 y escribe <code>record entreno</code>. En deathmatch, cuando ya estés dentro del servidor.</li>
+      <li>Entrena normal y, al terminar, escribe <code>stop</code>.</li>
+      <li>La demo aparece abajo como «Grabada con record». Cambia el nombre cada día (<code>record entreno_martes</code>) para no sobrescribir la anterior.</li></ol></div>
     <div class="drop" id="drop">
       <i class="corner c1"></i><i class="corner c2"></i><i class="corner c3"></i><i class="corner c4"></i>
       <svg class="ico big"><use href="#i-upload"/></svg>
@@ -196,7 +213,7 @@ h1{font-size:32px;font-weight:700;line-height:1.15;margin:0 0 6px}
         <circle id="ring" cx="60" cy="60" r="50" fill="none" stroke="#1FCB6A" stroke-width="6" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16" style="transition:stroke-dashoffset .4s"/>
       </svg><div class="pct"><span id="pct">0<small>%</small></span></div></div>
       <div class="msg" id="pmsg">Empezando…</div>
-      <div class="sub" id="psub">Las demos grandes tardan entre 30 s y 1 min cada una.</div>
+      <div class="sub" id="psub">Cada demo tarda entre 30 s y 1 min.</div>
       <div id="perr"></div>
       <div class="tips">
         <div class="tip"><b>Counter-strafe</b><p>Antes de disparar, pulsa la tecla contraria a la dirección en la que te mueves para frenar en seco.</p></div>
@@ -210,7 +227,7 @@ h1{font-size:32px;font-weight:700;line-height:1.15;margin:0 0 6px}
 
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const st={demos:[],recent:[],players:[],maps:[],steamid:null,name:null,video:null,last:null};
+const st={demos:[],recent:[],players:[],maps:[],steamid:null,name:null,video:null,last:null,mode:'partida'};
 let API=null;
 const size=b=>b>1e9?(b/1e9).toFixed(1)+' GB':(b/1e6).toFixed(0)+' MB';
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2600)}
@@ -221,7 +238,7 @@ function screen(n){document.querySelectorAll('.screen').forEach(s=>s.classList.t
 function renderHistory(h){
   $('#hcount').textContent=h.length?h.length:'';
   if(!h.length){$('#hist').innerHTML='<div class="hempty">Aquí aparecerán tus análisis. Cada informe se guarda en la carpeta <b>Datos</b>, junto al programa.</div>';return}
-  $('#hist').innerHTML=h.map((m,i)=>{const W=m.scores.reduce((a,s)=>a+s[0],0),L=m.scores.reduce((a,s)=>a+s[1],0);
+  $('#hist').innerHTML=h.map((m,i)=>{if(m.mode==='entreno')return trainCard(m,i);const W=m.scores.reduce((a,s)=>a+s[0],0),L=m.scores.reduce((a,s)=>a+s[1],0);
     const res=m.scores.length===1?(W>L?'win':L>W?'loss':''):'';const d=new Date(m.date);
     const top=(m.top||[])[0];
     const vals=m.cats?Object.values(m.cats).filter(x=>x!=null):[],ov=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
@@ -233,29 +250,47 @@ function renderHistory(h){
       <div class="hx"><button data-a="folder" title="Abrir carpeta"><svg class="ico sm"><use href="#i-folder"/></svg></button><button data-a="del" title="Borrar"><svg class="ico sm"><use href="#i-trash"/></svg></button></div></div>`}).join('');
   $('#hist').onclick=async e=>{const c=e.target.closest('.hcard');if(!c)return;const m=h[+c.dataset.i];const a=e.target.closest('[data-a]');
     if(a&&a.dataset.a==='folder'){API.open_folder(m.dir);return}
-    if(a&&a.dataset.a==='del'){if(confirm(`¿Borrar el análisis de ${m.maps.join(', ')}? No se puede deshacer.`)){await API.delete_analysis(m.dir);refreshHistory()}return}
+    if(a&&a.dataset.a==='del'){if(confirm(`¿Borrar el ${m.mode==='entreno'?'informe de entreno':'análisis'} de ${m.maps.join(', ')}? No se puede deshacer.`)){await API.delete_analysis(m.dir);refreshHistory()}return}
     if(!m.has_report){toast('No encuentro el informe de este análisis.');return}
     API.open_report(m.dir)};
 }
-async function refreshHistory(){const r=await API.init();st.last=r.last_steamid;st.lastName=r.last_player;renderHistory(r.history);$('#foot').textContent='v'+r.version}
+function trainCard(m,i){const d=new Date(m.date),ov=m.score,top=(m.top||[])[0];
+  const gr=ov==null?'':ov>=85?'S':ov>=72?'A':ov>=58?'B':ov>=45?'C':'D',gc=ov==null?'#6E6E6E':ov>=70?'#1FCB6A':ov>=50?'#FFB020':'#FF5C5C';
+  const f=(v,s='')=>v==null?'–':Math.round(v)+s;
+  return `<div class="hcard" data-i="${i}">${gr?`<span class="hgr" style="color:${gc};border-color:${gc}">${gr}</span>`:''}<div class="hp"><span class="hm"><span class="hbadge">Entreno</span>${esc((m.kinds||[])[0]||'')}</span><span class="hd">${d.toLocaleDateString('es-ES',{day:'2-digit',month:'short'})}</span></div>
+    <div class="hs">${esc(m.maps.join(', '))}, ${m.minutes} min, HS ${f(m.hs,'%')}, 1.ª bala ${f(m.first,'%')}</div>
+    ${top?`<div class="ht"><span class="lv ${top.level}"></span>${esc(top.title)}</div>`:''}
+    <div class="hx"><button data-a="folder" title="Abrir carpeta"><svg class="ico sm"><use href="#i-folder"/></svg></button><button data-a="del" title="Borrar"><svg class="ico sm"><use href="#i-trash"/></svg></button></div></div>`}
+async function refreshHistory(){const r=await API.init();st.last=r.last_steamid;st.lastName=r.last_player;renderHistory(r.history);$('#foot').textContent='v'+r.version;
+  if(!st.modeSet){st.modeSet=true;if(r.last_mode&&r.last_mode!==st.mode)setMode(r.last_mode,true)}}
 
 /* ---------- paso 1 ---------- */
 function addDemos(list){let added=0,skipped=0;
   for(const f of list){if(!f.demo){skipped++;continue}if(!st.demos.some(d=>d.path===f.path)){st.demos.push(f);added++}}
   if(skipped)toast(skipped===1?'Ese archivo no es una demo de CS2.':`${skipped} archivos no son demos.`);
   renderSel()}
+function autoMode(){
+  if(!st.demos.length)return;
+  const tr=st.demos.every(d=>d.train),comp=st.demos.every(d=>d.map&&!d.train&&!d.rec);
+  if(st.mode==='partida'&&tr){setMode('entreno',true);toast('Son demos de un mapa de aim: las analizo en modo Entreno.')}
+  else if(st.mode==='partida'&&st.demos.every(d=>d.rec)&&!st.recHint){st.recHint=true;toast('¿Es una demo de entreno grabada con record? Cambia arriba a «Entreno».')}
+  else if(st.mode==='entreno'&&comp&&st.demos.every(d=>/^(de|cs)_/.test(d.map||''))){setMode('partida',true);toast('Son partidas normales: las analizo en modo Partida.')}}
 function renderSel(){
   $('#selChips').innerHTML=st.demos.map((d,i)=>`<span class="chip"><svg class="ico sm"><use href="#i-file"/></svg>${esc(d.name)} <small>${size(d.size)}</small><button data-i="${i}" title="Quitar"><svg class="ico sm"><use href="#i-x"/></svg></button></span>`).join('');
   $('#selInfo').textContent=st.demos.length?`${st.demos.length} demo${st.demos.length>1?'s':''} seleccionada${st.demos.length>1?'s':''}`:'Ninguna demo seleccionada';
   $('#toPlayers').disabled=!st.demos.length;
+  autoMode();
   document.querySelectorAll('#recent .row').forEach(r=>r.classList.toggle('on',st.demos.some(d=>d.path===st.recent[+r.dataset.i].path)));
 }
 async function loadRecent(){
   $('#recent').innerHTML='<div class="loading"><span class="spin"></span>Buscando demos…</div>';
   st.recent=await API.recent_demos();
-  if(!st.recent.length){$('#recent').innerHTML='<div class="loading">No he encontrado demos en la carpeta de CS2 ni en Descargas. Usa “Elegir archivos…”.</div>';return}
+  drawRecent()}
+function drawRecent(){
+  if(!st.recent.length){$('#recent').innerHTML=`<div class="loading">${st.mode==='entreno'?'No he encontrado demos. Graba tu entreno con <b>record</b> y pulsa Actualizar, o usa “Elegir archivos…”.':'No he encontrado demos en la carpeta de CS2 ni en Descargas. Usa “Elegir archivos…”.'}</div>`;return}
+  if(st.mode==='entreno')st.recent.sort((a,b)=>((b.rec||b.train)-(a.rec||a.train))||(b.mtime-a.mtime));else st.recent.sort((a,b)=>b.mtime-a.mtime);
   $('#recent').innerHTML=st.recent.map((d,i)=>`<div class="row" data-i="${i}"><span class="box"><svg class="ico sm"><use href="#i-check"/></svg></span>
-    <span class="nm">${esc(d.name)}</span><span><span class="src">${esc(d.source)}</span></span><span class="meta">${d.date}</span><span class="meta r">${size(d.size)}</span></div>`).join('');
+    <span class="nm">${esc(d.name)}${d.map?` <span class="mp ${d.train?'tr':''}">· ${esc(d.map.replace(/^(de|cs)_/,''))}</span>`:''}</span><span><span class="src ${d.rec?'rec':''}">${esc(d.source)}</span></span><span class="meta">${d.date}</span><span class="meta r">${size(d.size)}</span></div>`).join('');
   renderSel()}
 $('#recent').addEventListener('click',e=>{const r=e.target.closest('.row');if(!r)return;const d=st.recent[+r.dataset.i];
   const k=st.demos.findIndex(x=>x.path===d.path);if(k>=0)st.demos.splice(k,1);else st.demos.push({...d,demo:true});renderSel()});
@@ -271,18 +306,18 @@ window.onDroppedFiles=list=>{drop.classList.remove('over');screen(1);addDemos(li
 $('#toPlayers').onclick=async()=>{screen(2);st.steamid=null;st.video=null;$('#vidName').textContent='Ningún vídeo';$('#syncRow').style.display='none';
   $('#analyze').disabled=true;$('#mapsline').innerHTML='';
   $('#playersBox').innerHTML='<div class="loading"><span class="spin"></span><span id="scanMsg">Leyendo jugadores…</span></div>';
-  $('#videoBox').style.display=st.demos.length===1?'block':'none';
+  $('#videoBox').style.display=st.demos.length===1&&st.mode==='partida'?'block':'none';
   await API.scan_players(st.demos.map(d=>d.path));
   const r=await poll(s=>{const m=$('#scanMsg');if(m)m.textContent=s.msg||'Leyendo jugadores…'});
   if(!r)return;
   st.players=r.players;st.maps=r.maps;
   $('#mapsline').innerHTML=r.maps.map(m=>`<span class="mapchip">${esc(m.replace(/^(de|cs)_/,''))}</span>`).join('');
   const multi=st.demos.length>1;
-  $('#s2lead').textContent=multi?'Te marco quién aparece en todas las partidas: normalmente eres tú. Te recordaré para la próxima vez.':'Elige tu nombre en la partida. Te recordaré para la próxima vez.';
+  $('#s2lead').textContent=st.mode==='entreno'?'Elige tu nombre. Los bots no salen en la lista. Te recordaré para la próxima vez.':multi?'Te marco quién aparece en todas las partidas: normalmente eres tú. Te recordaré para la próxima vez.':'Elige tu nombre en la partida. Te recordaré para la próxima vez.';
   const sorted=[...r.players].sort((a,b)=>(b.steamid===st.last)-(a.steamid===st.last)||(b.in_all-a.in_all)||a.name.localeCompare(b.name));
   $('#playersBox').innerHTML='<div class="players">'+sorted.map(p=>`<button class="pl ${multi&&!p.in_all?'faded':''}" data-id="${p.steamid}" data-n="${esc(p.name)}"><span class="av">${esc(p.name.slice(0,1).toUpperCase())}</span><span style="min-width:0"><div class="pn">${esc(p.name)}</div>
-    <div class="pt ${multi&&p.in_all?'all':''}">${p.steamid===st.last?'Tú (la última vez)':multi?(p.in_all?'En todas las partidas':`En ${p.count} de ${st.demos.length}`):'SteamID '+p.steamid.slice(-6)}</div></span></button>`).join('')+'</div>';
-  const pre=r.players.find(p=>p.steamid===st.last)||(multi?(r.players.filter(p=>p.in_all).length===1?r.players.find(p=>p.in_all):null):null);
+    <div class="pt ${multi&&p.in_all?'all':''}">${p.steamid===st.last?'Tú (la última vez)':p.pov?'Grabó la demo':multi?(p.in_all?'En todas las partidas':`En ${p.count} de ${st.demos.length}`):'SteamID '+p.steamid.slice(-6)}</div></span></button>`).join('')+'</div>';
+  const pre=r.players.find(p=>p.steamid===st.last)||r.players.find(p=>p.pov)||(r.players.length===1?r.players[0]:null)||(multi?(r.players.filter(p=>p.in_all).length===1?r.players.find(p=>p.in_all):null):null);
   if(pre)selectPlayer(pre.steamid,pre.name);
 };
 function selectPlayer(id,name){st.steamid=id;st.name=name;document.querySelectorAll('.pl').forEach(b=>b.classList.toggle('on',b.dataset.id===id));$('#analyze').disabled=false}
@@ -297,7 +332,8 @@ $('#analyze').onclick=async()=>{
     if(!sync){toast('Sin el minuto de tu primera kill no puedo sincronizar el vídeo: analizo sin clips.')}}
   screen(3);setProg(0,'Empezando…');$('#perr').innerHTML='';
   const t0=Date.now();
-  await API.start_analysis(st.demos.map(d=>d.path),st.steamid,st.name,st.video,sync||null);
+  if(st.mode==='entreno')await API.start_training(st.demos.map(d=>d.path),st.steamid,st.name);
+  else await API.start_analysis(st.demos.map(d=>d.path),st.steamid,st.name,st.video,sync||null);
   const r=await poll(s=>{setProg(s.progress,s.msg);$('#psub').textContent=`Tiempo: ${Math.round((Date.now()-t0)/1000)} s`});
   if(!r)return;
   setProg(1,'¡Listo! Abriendo informe…');refreshHistory();
@@ -312,6 +348,18 @@ function showError(msg){
   if(box)box.innerHTML=html;else{$('#playersBox').innerHTML=html}
 }
 $('#newBtn').onclick=()=>{st.demos=[];renderSel();screen(1);loadRecent()};
+const TXT={
+  partida:{title:'¿Qué partidas analizamos?',lead:'Añade una o varias demos. Con 3–5 partidas el diagnóstico es mucho más fiable. Valen las de Premier y matchmaking (.dem) y las de FACEIT (.dem.zst / .dem.gz).',
+    btn:'Analizar mi partida',tips:[['Counter-strafe','Antes de disparar, pulsa la tecla contraria a la dirección en la que te mueves para frenar en seco.'],['Trades','Juega a uno o dos segundos de un compañero: si cae, puedes devolver la kill mientras el rival está expuesto.'],['Granadas','Antes de un duelo que puedes preparar, usa algo: una flash para ti o un molotov en la esquina.']]},
+  entreno:{title:'¿Qué entreno analizamos?',lead:'Añade las demos que grabaste entrenando: mapas de aim como aim_botz, partidas con bots o deathmatch. Cada demo cuenta como una sesión y se guarda en tu historial para ver si mejoras.',
+    btn:'Analizar mi entreno',tips:[['Calidad antes que cantidad','30 minutos concentrado valen más que dos horas en piloto automático.'],['Siempre igual','Usa los mismos mapas y ejercicios cada semana: así los números se pueden comparar.'],['Un objetivo por sesión','Elige uno de tus fallos y céntrate solo en él durante toda la sesión.']]}};
+function setMode(m,keep){st.mode=m;const t=TXT[m];if(API&&API.set_mode)API.set_mode(m);
+  document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  $('#s1title').textContent=t.title;$('#s1lead').textContent=t.lead;$('#howto').classList.toggle('on',m==='entreno');
+  $('#analyze').textContent=t.btn;
+  document.querySelector('.tips').innerHTML=t.tips.map(([b,p])=>`<div class="tip"><b>${b}</b><p>${p}</p></div>`).join('');
+  if(st.recent.length&&!keep)drawRecent()}
+$('#modes').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.m!==st.mode){st.demos=[];renderSel();setMode(b.dataset.m)}});
 
 /* marcas del anillo */
 $('#ticks').innerHTML=Array.from({length:60},(_,i)=>{const a=i/60*2*Math.PI,r1=i%5?57:55;return `<line x1="${60+r1*Math.cos(a)}" y1="${60+r1*Math.sin(a)}" x2="${60+59*Math.cos(a)}" y2="${60+59*Math.sin(a)}"/>`}).join('');
