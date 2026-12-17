@@ -1,4 +1,10 @@
-**Ejercicios explicados, mucho más visuales**
+**Vídeos explicados en español**
+• Cada ejercicio de la semana tiene su propio vídeo explicado en español, con voz y subtítulos: qué es y por qué importa, cómo se hace, el error típico, el momento clave a cámara lenta y cómo entrenarlo.
+• Puedes saltar a cada parte con los capítulos y quitar la voz si solo quieres subtítulos.
+• Todo está hecho dentro de AImCoach: funciona sin internet.
+• Las animaciones bien/mal siguen en la pestaña «Animación».
+
+**De la 1.3.1: ejercicios mucho más visuales**
 • Las animaciones de CS2 ahora se ven como en el juego: vista en primera persona con tu arma, mira, vida, munición, impactos y headshots; y las jugadas de posición en un radar como el de CS2.
 • Nuevas animaciones de Aim Lab, en una sala como la del juego: Gridshot, Sixshot, Microshot, Spidershot Precision, Strafetrack, Detection y Reflexshot.
 • Cada ejercicio dice dónde se hace: separados en «En CS2» y «En Aim Lab», con el mapa o la tarea concreta.

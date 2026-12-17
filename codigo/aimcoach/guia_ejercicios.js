@@ -23,6 +23,27 @@ const EX={
  detect:{w:'al',sub:'Detection',t:'Detection',P:3.4,k:.62,s:['Salen varios objetivos: dispara solo al azul.','Mira primero, decide y después mueve.','Ignora los rojos aunque estén más cerca.'],m:'Mal: disparas al primero que ves y es uno rojo.'},
  reflex:{w:'al',sub:'Reflexshot',t:'Reflexshot',P:3,k:.55,s:['Espera con la mira en el centro.','Cuando sale el objetivo, ve directo y haz clic.','Si tienes que corregir, vas demasiado rápido.'],m:'Mal: dudas, te pasas y el objetivo desaparece antes del clic.'}
 };
+/* Guion de cada vídeo explicado (texto propio, en español) */
+const SCR={
+ strafe:{why:'En CS2 la bala solo va donde apuntas si estás casi parado. Si disparas mientras te mueves, sale desviada.',key:'Fíjate en el velocímetro: el disparo sale justo cuando llega a cero.',drill:'En aim_botz: tres series de treinta kills haciendo A, D, frenar y un tiro a la cabeza.'},
+ first:{why:'La primera bala es la más precisa del cargador. Si entra en la cabeza, el duelo se acaba ahí.',key:'La mira se para encima de la cabeza antes del clic, no mientras se mueve.',drill:'En aim_botz: cien kills de un solo tiro. Si fallas, recoloca la mira y vuelve a empezar.'},
+ over:{why:'Pasarte del objetivo te obliga a volver, y esa corrección te cuesta el duelo.',key:'El movimiento es rápido al principio y lento al final, como cuando frenas un coche.',drill:'En aim_botz: cincuenta kills con flicks lentos entre bots separados, sin pasarte ni una vez.'},
+ placement:{why:'Si la mira ya está donde sale el rival, no tienes que apuntar: solo hacer clic.',key:'La mira va pegada al borde de la esquina y a la altura de la cabeza, siempre.',drill:'Recorre tu mapa con bots quietos llevando la mira a la altura de la cabeza en cada esquina.'},
+ spray:{why:'Al hacer spray el arma sube y se va a los lados, pero siempre igual. Por eso se puede aprender.',key:'Las primeras siete balas suben recto: ahí es donde más tienes que bajar el ratón.',drill:'En Recoil Master: diez sprays con la AK y diez con la M4 contra la pared, hasta que los impactos queden juntos.'},
+ burst:{why:'A media distancia el spray se abre demasiado. Con ráfagas cortas la mira vuelve a su sitio.',key:'Entre ráfaga y ráfaga, una pausa corta: la mira se recoloca sola.',drill:'En Deathmatch: solo ráfagas de dos o tres balas, nunca más.'},
+ prefire:{why:'Si sabes dónde suele haber alguien, apuntas antes de verle y ganas el duelo.',key:'La mira llega a cada sitio antes que tu cuerpo: primero apuntas, luego giras.',drill:'Mapa de prefire de Dust2 y de Mirage, dos vueltas a cada uno.'},
+ peek:{why:'Asomar bien es salir con la mira ya puesta, disparar parado y volver a cubierto.',key:'Asoma con A o D, nunca andando hacia delante con W: así puedes frenar en seco.',drill:'Con bots en tu mapa: asoma, dispara y vuelve, veinte veces por cada lado.'},
+ awp:{why:'Con la AWP, fallar te deja vendido un buen rato. Por eso sales, disparas y vuelves.',key:'Pase lo que pase con el tiro, vuelves a cubierto al momento.',drill:'En aim_botz con AWP: cincuenta kills quieto y treinta asomando y volviendo.'},
+ hold:{why:'El que asoma ve antes al que espera. Para ganar aguantando, tu mira tiene que estar ya donde va a salir.',key:'No mires la esquina entera: solo el punto exacto por donde aparece la cabeza.',drill:'Con bots: aguanta un ángulo y dispara solo cuando el bot cruce, sin mover la mira.'},
+ trade:{why:'Si mueres pero tu compañero mata al rival al momento, la ronda sigue igualada.',key:'La distancia buena es la que deja a tu compañero asomar justo después que tú.',drill:'En tus partidas: juega a uno o dos segundos de un compañero y entra justo detrás de él.'},
+ grid:{why:'Gridshot sirve para calentar: despierta la mano antes de entrenar en serio.',key:'Ritmo constante, sin parar del todo entre un objetivo y otro.',drill:'Una partida de Gridshot Ultimate al empezar, sin mirar la puntuación.'},
+ six:{why:'Sixshot entrena frenar encima de objetivos pequeños, lo mismo que necesitas para la primera bala.',key:'Para la mira encima de cada objetivo antes de hacer clic.',drill:'Tres partidas de Sixshot buscando casi un cien por cien de precisión, aunque vayas más lento.'},
+ micro:{why:'Microshot entrena movimientos muy cortos, como la corrección final sobre una cabeza.',key:'Mueve solo la muñeca y para justo encima del objetivo.',drill:'Dos o tres partidas de Microshot, despacio y sin pasarte.'},
+ spider:{why:'Spidershot entrena ir rápido a un objetivo y llegar sin pasarte.',key:'Frena al llegar al objetivo de fuera y vuelve al centro con calma.',drill:'Dos partidas de Spidershot Precision, despacio.'},
+ strafetrack:{why:'Strafetrack entrena seguir a un rival que se mueve, sin tirones.',key:'Con el brazo suelto, sigue el objetivo de forma continua.',drill:'Dos partidas de Strafetrack en el calentamiento.'},
+ detect:{why:'Detection entrena decidir antes de disparar, como cuando aguantas un ángulo.',key:'Mira, decide y luego mueve. Los rojos no se tocan.',drill:'Tres partidas de Detection.'},
+ reflex:{why:'Reflexshot entrena reaccionar rápido sin perder precisión.',key:'Ve directo al objetivo: si tienes que corregir, vas demasiado rápido.',drill:'Dos partidas de Reflexshot.'}
+};
 const ORDER=['strafe','first','over','placement','spray','burst','prefire','peek','awp','hold','trade','grid','six','micro','spider','strafetrack','detect','reflex'];
 const RULES=[
  [/aim trainer: tracking/,['strafetrack']],[/aim trainer: precisi|confirmar/,['six','micro']],[/aim trainer: micro/,['micro']],
@@ -252,7 +273,7 @@ reflex(c,t,bad){room(c);const L=[[212,58],[104,110],[230,118]],n=L.length,sl=1/n
 };
 
 /* ---------- modal ---------- */
-const css=`.gx{position:fixed;inset:0;z-index:60;background:rgba(8,8,8,.97);overflow-y:auto;-webkit-overflow-scrolling:touch}
+const css=`.gx{position:fixed;inset:0;z-index:60;background:#0b0b0b;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .gx[hidden]{display:none}.gxin{max-width:1240px;margin:0 auto;padding:18px 16px 48px}
 .gxh{display:flex;align-items:center;gap:12px;position:sticky;top:0;background:rgba(8,8,8,.97);padding:10px 0;z-index:2}
 .gxh h2{margin:0;font-size:24px;flex:1}.gxx{all:unset;cursor:pointer;width:42px;height:42px;display:grid;place-items:center;border:1px solid #333;border-radius:4px;font-size:20px}
@@ -270,23 +291,74 @@ const css=`.gx{position:fixed;inset:0;z-index:60;background:rgba(8,8,8,.97);over
 .gxs button{all:unset;cursor:pointer;text-align:center;padding:10px 0;font-weight:600;font-size:14px}
 .gxs button[aria-pressed=true].ok{background:var(--acc);color:#0E0E0E}.gxs button[aria-pressed=true].ko{background:var(--bad);color:#fff}
 .gxe ol{margin:0;padding-left:20px;font-size:14px;color:var(--sub)}.gxe li{margin:2px 0}.gxm{margin:0;font-size:13.5px;color:var(--bad)}
+.gxt2{display:grid;grid-template-columns:1fr 1fr;border:1px solid #333;border-radius:4px;overflow:hidden}
+.gxt2 button{all:unset;cursor:pointer;text-align:center;padding:8px 0;font-weight:700;font-size:13.5px;color:var(--mut)}.gxt2 button[aria-pressed=true]{background:#262626;color:#fff}
+.gxt2 button:focus-visible,.gxyt:focus-visible,.gxy2:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.gxnote{font-size:12px;color:var(--mut);margin:0}
+.gxvid{position:relative;border-radius:4px;overflow:hidden;aspect-ratio:16/10;background:#111}.gxvid canvas{width:100%;height:100%;display:block}
+.gxbig{all:unset;cursor:pointer;position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.28)}.gxbig[hidden]{display:none}
+.gxbig span{width:64px;height:64px;border-radius:50%;background:var(--acc);display:grid;place-items:center;box-shadow:0 6px 24px rgba(0,0,0,.5)}.gxbig span::after{content:"";border-left:20px solid #0E0E0E;border-top:12px solid transparent;border-bottom:12px solid transparent;margin-left:5px}
+.gxbig:focus-visible span{outline:3px solid #fff;outline-offset:3px}
+.gxbar{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.15)}.gxbar i{display:block;height:100%;width:0;background:var(--acc)}
+.gxsub{margin:0;min-height:44px;background:#0f0f0f;border:1px solid #262626;border-radius:4px;padding:8px 10px;font-size:14.5px;line-height:1.4;color:#fff}
+.gxctl{display:flex;align-items:center;gap:8px}.gxctl>button{all:unset;cursor:pointer;width:38px;height:34px;display:grid;place-items:center;border:1px solid #333;border-radius:4px;font-size:14px;flex:none}
+.gxctl>button:focus-visible,.gxch button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}.gxvz[aria-pressed=false]{opacity:.45}
+.gxch{display:flex;gap:4px;overflow-x:auto;flex:1;scrollbar-width:none}.gxch button{all:unset;cursor:pointer;white-space:nowrap;font-size:12px;font-weight:600;padding:7px 9px;border-radius:3px;background:#1d1d1d;color:var(--mut)}
+.gxch button[aria-current=true]{background:#2b2b2b;color:#fff;box-shadow:inset 0 -2px 0 var(--acc)}.gxpv{display:flex;flex-direction:column;gap:8px}.gxpv[hidden],.gxan[hidden]{display:none}
 .gxsep{margin:26px 0 0;font-size:15px;color:var(--mut);border-top:1px solid var(--line2);padding-top:14px}`;
 let root,cards=[],raf=0,last=null;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function build(){if(root)return;const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
  root=document.createElement('div');root.className='gx';root.hidden=true;root.setAttribute('role','dialog');root.setAttribute('aria-modal','true');root.setAttribute('aria-labelledby','gxt');
- root.innerHTML='<div class="gxin"><div class="gxh"><h2 id="gxt"></h2><button class="gxx" aria-label="Cerrar">✕</button></div><p class="gxc">Cada animación muestra el ejercicio bien hecho y el error típico. Cambia entre Bien y Mal; toca la animación para pausarla.</p><div class="gxb2"></div></div>';
+ root.innerHTML='<div class="gxin"><div class="gxh"><h2 id="gxt"></h2><button class="gxx" aria-label="Cerrar">✕</button></div><p class="gxc">Cada ejercicio tiene un vídeo explicado en español, con voz y subtítulos, y una animación con la versión bien y mal hecha. Todo funciona sin internet.</p><div class="gxb2"></div></div>';
  document.body.appendChild(root);
  root.addEventListener('click',e=>{if(e.target.closest('.gxx')||e.target===root){cerrar();return}
   const b=e.target.closest('.gxs button');if(b){const o=cards.find(k=>k.el.contains(b));o.bad=b.classList.contains('ko');o.el.querySelectorAll('.gxs button').forEach(x=>x.setAttribute('aria-pressed',x===b));o.start=performance.now();if(!o.play)draw(o,EX[o.id].k);return}
+  const tb=e.target.closest('.gxt2 button');if(tb){const el=tb.closest('.gxe'),o=cards.find(k=>k.el===el),a=tb.dataset.tab==='a';el.querySelectorAll('.gxt2 button').forEach(x=>x.setAttribute('aria-pressed',x===tb));el.querySelector('.gxpv').hidden=a;el.querySelector('.gxan').hidden=!a;if(o){if(a){if(o.pl)vPause(o);size(o);o.start=performance.now();draw(o,o.play?0:EX[o.id].k)}else{vsize(o);vDraw(o)}}return}
+  const vb=e.target.closest('.gxbig,.gxpp');if(vb){const o=cards.find(k=>k.el.contains(vb));o.pl?vPause(o):vPlay(o);return}
+  const ch=e.target.closest('.gxch button');if(ch){const o=cards.find(k=>k.el.contains(ch));vStart(o,+ch.dataset.sc);if(!o.pl)vPlay(o);else say(o,o.sub.textContent);vDraw(o);return}
+  const vz=e.target.closest('.gxvz');if(vz){const o=cards.find(k=>k.el.contains(vz));o.voz=!o.voz;vz.setAttribute('aria-pressed',o.voz);if(!o.voz){hush();o.done=true}else if(o.pl)say(o,o.sub.textContent);return}
   const v=e.target.closest('.gxv');if(v){const o=cards.find(k=>k.el.contains(v));if(o.play){o.fz=cur(o,performance.now());o.play=false}else{o.play=true;o.start=performance.now()-o.fz*EX[o.id].P*1000}v.classList.toggle('paused',!o.play);if(!o.play)draw(o,o.fz)}});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&root&&!root.hidden)cerrar()})}
 function size(o){const r=o.cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);o.cv.width=Math.round(r.width*d);o.cv.height=Math.round(r.height*d);o.sc=r.width/320*d}
+function vsize(o){const r=o.vcv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);if(!r.width)return;o.vcv.width=Math.round(r.width*d);o.vcv.height=Math.round(r.height*d);o.vsc=r.width/320*d}
 function cur(o,now){return((now-o.start)/1000%EX[o.id].P)/EX[o.id].P}
 function draw(o,t){const c=o.ctx;c.setTransform(o.sc,0,0,o.sc,0,0);c.clearRect(0,0,320,200);c.save();D[o.id](c,t,o.bad);c.restore()}
-function loop(now){for(const o of cards)if(o.play&&o.sc&&o.vis)draw(o,cur(o,now));raf=requestAnimationFrame(loop)}
-function card(id){const e=EX[id];return `<article class="gxe ${e.w}" data-id="${id}"><header><h4>${e.t}</h4><span>${e.w==='al'?'Aim Lab':'CS2'} · ${e.sub}</span></header><div class="gxv${reduce?' paused':''}"><canvas aria-label="Animación: ${e.t}"></canvas><span class="pz">Pausado</span></div>
- <div class="gxs"><button class="ok" aria-pressed="true">Bien</button><button class="ko" aria-pressed="false">Mal</button></div><ol>${e.s.map(x=>`<li>${x}</li>`).join('')}</ol><p class="gxm">${e.m}</p></article>`}
+let lastNow=0;function loop(now){const dt=lastNow?Math.min(.1,(now-lastNow)/1000):0;lastNow=now;for(const o of cards){if(!o.el.querySelector('.gxan').hidden){if(o.play&&o.sc&&o.vis)draw(o,cur(o,now))}else if(o.vsc&&o.pl){vTick(o,dt);vDraw(o)}}raf=requestAnimationFrame(loop)}
+/* ---------- vídeo explicado: capítulos + subtítulos + voz ---------- */
+function script(id){const e=EX[id],g=SCR[id]||{};const cap1=x=>x.charAt(0).toUpperCase()+x.slice(1);
+ return [{k:'intro',lines:[e.t+'.',g.why||'']},{k:'anim',bad:false,sp:1,lines:e.s},{k:'anim',bad:true,sp:1,lines:[cap1(e.m.replace(/^Mal:\s*/,''))]},
+  {k:'anim',bad:false,sp:.4,lines:[g.key||e.s[1]]},{k:'drill',lines:['Cómo entrenarlo.',g.drill||'']}].map(x=>({...x,lines:x.lines.filter(Boolean)}))}
+const est=t=>Math.max(2.4,t.split(/\s+/).length*.4+.9);
+let VOICE=null,voiceOK=false;
+function pickVoice(){if(!window.speechSynthesis)return;const vs=speechSynthesis.getVoices();VOICE=vs.find(v=>/^es[-_]ES/i.test(v.lang))||vs.find(v=>/^es/i.test(v.lang))||null;voiceOK=!!VOICE}
+if(window.speechSynthesis){pickVoice();speechSynthesis.addEventListener&&speechSynthesis.addEventListener('voiceschanged',pickVoice)}
+function say(o,text){o.done=true;if(!o.voz||!voiceOK)return;o.done=false;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=VOICE.lang;u.voice=VOICE;u.rate=1.05;u.onend=u.onerror=()=>{if(o.utt===u)o.done=true};o.utt=u;speechSynthesis.speak(u)}catch(_){o.done=true}}
+function hush(){try{window.speechSynthesis&&speechSynthesis.cancel()}catch(_){}}
+function vStart(o,sc){o.si=sc;o.li=0;o.ss=o.vt;o.ls=o.vt;lineIn(o)}
+function lineIn(o){const L=o.scr[o.si].lines[o.li]||'';o.sub.textContent=L;if(o.pl)say(o,L);else o.done=true;
+ o.el.querySelectorAll('.gxch button').forEach((b,i)=>b.setAttribute('aria-current',i===o.si?'true':'false'))}
+function vTick(o,dt){if(!o.pl)return;o.vt+=dt;const S=o.scr[o.si],L=S.lines[o.li],el=o.vt-o.ls,last=o.li===S.lines.length-1;
+ let need=(o.voz&&voiceOK)?.9:est(L);if(last&&S.k==='anim'){const loop=EX[o.id].P/S.sp;need=Math.max(need,loop-(o.ls-o.ss))}
+ if(el>=need&&o.done){if(!last){o.li++;o.ls=o.vt;lineIn(o)}else if(o.si<o.scr.length-1)vStart(o,o.si+1);else{vPause(o);vStart(o,0);o.ended=true;o.sub.textContent='Fin. Pulsa ▶ para verlo otra vez o elige un capítulo.'}}}
+function vPlay(o){cards.forEach(k=>{if(k!==o&&k.pl)vPause(k)});o.pl=true;o.ended=false;o.el.querySelector('.gxbig').hidden=true;o.el.querySelector('.gxpp').textContent='❚❚';o.el.querySelector('.gxpp').setAttribute('aria-label','Pausar');say(o,o.sub.textContent);o.ls=o.vt}
+function vPause(o){o.pl=false;hush();o.el.querySelector('.gxbig').hidden=false;o.el.querySelector('.gxpp').textContent='▶';o.el.querySelector('.gxpp').setAttribute('aria-label','Reproducir')}
+function wrap(c,txt,x,y,w,lh){const ws=txt.split(' ');let line='';for(const wd of ws){const t=line?line+' '+wd:wd;if(c.measureText(t).width>w&&line){c.fillText(line,x,y);y+=lh;line=wd}else line=t}if(line)c.fillText(line,x,y);return y}
+function vDraw(o){const c=o.vctx;c.setTransform(o.vsc,0,0,o.vsc,0,0);c.clearRect(0,0,320,200);c.save();const S=o.scr[o.si],e=EX[o.id],g=SCR[o.id]||{},al=e.w==='al',st=o.vt-o.ss;
+ if(S.k==='anim'){const t=((st*S.sp)/e.P)%1;D[o.id](c,t,S.bad);const lab=S.bad?'ERROR TÍPICO':S.sp<1?'CÁMARA LENTA':'ASÍ SE HACE',col=S.bad?R:S.sp<1?'#5DA9FF':G;
+  c.font='800 11px Barlow,sans-serif';const w=c.measureText(lab).width;c.fillStyle=col;rr(c,312-w-16,8,w+16,19,3);c.fill();c.fillStyle=S.bad||S.sp<1?'#fff':'#06140b';c.textAlign='right';c.fillText(lab,304,21.5)}
+ else{const gr=c.createLinearGradient(0,0,320,200);gr.addColorStop(0,'#141414');gr.addColorStop(1,al?'#0b1a2a':'#1f1a10');c.fillStyle=gr;c.fillRect(0,0,320,200);
+  c.fillStyle=al?'#2aa7d6':'#d4a23c';c.fillRect(22,30,4,S.k==='intro'?62:30);c.font='800 10.5px Barlow,sans-serif';c.textAlign='left';c.fillStyle=al?'#6fd8ff':'#f0c46a';c.fillText(S.k==='intro'?(al?'AIM LAB':'CS2')+' · '+e.sub.toUpperCase():'CÓMO ENTRENARLO',34,40);
+  c.fillStyle='#fff';if(S.k==='intro'){c.font='800 24px Barlow,sans-serif';const y=wrap(c,e.t,34,66,262,26);c.font='500 12.5px Barlow,sans-serif';c.fillStyle='#cfcfcf';wrap(c,g.why||'',34,y+22,262,16)}
+  else{c.font='700 15px Barlow,sans-serif';wrap(c,g.drill||'',34,66,262,20);c.font='500 11.5px Barlow,sans-serif';c.fillStyle='#9a9a9a';c.fillText('En la pestaña Animación puedes repetir solo el bien y el mal.',34,182)}}
+ c.restore();const tot=o.scr.length,frac=(o.si+Math.min(1,(o.li+Math.min(1,(o.vt-o.ls)/est(S.lines[o.li]||'')))/S.lines.length))/tot;o.el.querySelector('.gxbar i').style.width=(frac*100).toFixed(1)+'%'}
+function card(id){const e=EX[id];return `<article class="gxe ${e.w}" data-id="${id}"><header><h4>${e.t}</h4><span>${e.w==='al'?'Aim Lab':'CS2'} · ${e.sub}</span></header>
+ <div class="gxt2"><button data-tab="v" aria-pressed="true">▶ Vídeo explicado</button><button data-tab="a" aria-pressed="false">Animación bien / mal</button></div>
+ <div class="gxpv"><div class="gxvid"><canvas aria-label="Vídeo explicado: ${e.t}"></canvas><button class="gxbig" aria-label="Reproducir el vídeo"><span></span></button><div class="gxbar"><i></i></div></div>
+ <p class="gxsub" aria-live="polite"></p>
+ <div class="gxctl"><button class="gxpp" aria-label="Reproducir">▶</button><div class="gxch">${['Intro','Bien','Error','Lento','Entreno'].map((c,i)=>`<button data-sc="${i}" title="${['Intro','Así se hace','Error típico','Cámara lenta','Cómo entrenarlo'][i]}">${c}</button>`).join('')}</div><button class="gxvz" aria-pressed="true" title="Voz en español">🔊</button></div></div>
+ <div class="gxan" hidden><div class="gxv${reduce?' paused':''}"><canvas aria-label="Animación: ${e.t}"></canvas><span class="pz">Pausado</span></div>
+ <div class="gxs" style="margin-top:10px"><button class="ok" aria-pressed="true">Bien</button><button class="ko" aria-pressed="false">Mal</button></div></div><ol>${e.s.map(x=>`<li>${x}</li>`).join('')}</ol><p class="gxm">${e.m}</p></article>`}
 function block(ids){const cs=ids.filter(i=>EX[i].w==='cs2'),al=ids.filter(i=>EX[i].w==='al');let h='';
  if(cs.length)h+=`<div class="gxsec"><span class="gxtag cs2">CS2</span><h3>En CS2</h3><p>En aim_botz, Deathmatch, mapas del Workshop o en partida</p></div><div class="gxg">${cs.map(card).join('')}</div>`;
  if(al.length)h+=`<div class="gxsec"><span class="gxtag al">AIM LAB</span><h3>En Aim Lab</h3><p>Con tu sensibilidad de CS2 y el FOV de CS2</p></div><div class="gxg">${al.map(card).join('')}</div>`;return h}
@@ -296,11 +368,11 @@ function abrir(ids,titulo,extra){build();ids=[...new Set(ids)].filter(i=>EX[i]);
  root.querySelector('.gxb2').innerHTML=block(ids)+(more.length?`<p class="gxsep">${extra}</p>`+block(more):'');
  last=document.activeElement;root.hidden=false;document.body.style.overflow='hidden';
  if(window.IntersectionObserver){if(abrir.io)abrir.io.disconnect();abrir.io=new IntersectionObserver(es=>es.forEach(x=>{const o=cards.find(k=>k.cv===x.target);if(o)o.vis=x.isIntersecting}),{root})}
- cards=[...root.querySelectorAll('.gxe')].map(el=>{const cv=el.querySelector('canvas');const o={id:el.dataset.id,el,cv,ctx:cv.getContext('2d'),bad:false,play:!reduce,start:performance.now(),fz:0,vis:true};if(abrir.io)abrir.io.observe(cv);return o});
- requestAnimationFrame(()=>{cards.forEach(o=>{size(o);draw(o,o.play?0:EX[o.id].k)});cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)});
- if(document.fonts)document.fonts.ready.then(()=>cards.forEach(o=>{if(o.sc&&!o.play)draw(o,o.fz||EX[o.id].k)}));
+ cards=[...root.querySelectorAll('.gxe')].map(el=>{const cv=el.querySelector('.gxv canvas');const vcv=el.querySelector('.gxvid canvas');const o={id:el.dataset.id,el,cv,ctx:cv.getContext('2d'),bad:false,play:!reduce,start:performance.now(),fz:0,vis:true,vcv,vctx:vcv.getContext('2d'),vt:0,pl:false,voz:true,done:true,scr:script(el.dataset.id),sub:el.querySelector('.gxsub')};o.si=0;o.li=0;o.ss=0;o.ls=0;o.sub.textContent=o.scr[0].lines[0];if(!voiceOK)el.querySelector('.gxvz').title='Este equipo no tiene voz en español: solo subtítulos';if(abrir.io)abrir.io.observe(cv);return o});
+ requestAnimationFrame(()=>{cards.forEach(o=>{if(!o.el.querySelector('.gxan').hidden){size(o);draw(o,o.play?0:EX[o.id].k)}else{vsize(o);vDraw(o)}});cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)});
+ if(document.fonts)document.fonts.ready.then(()=>cards.forEach(o=>{if(o.sc&&!o.play)draw(o,o.fz||EX[o.id].k);if(o.vsc&&!o.pl)vDraw(o)}));
  root.querySelector('.gxx').focus();root.scrollTop=0}
-function cerrar(){if(!root)return;root.hidden=true;document.body.style.overflow='';cancelAnimationFrame(raf);if(abrir.io)abrir.io.disconnect();cards=[];if(last&&last.focus)last.focus()}
-addEventListener('resize',()=>{if(root&&!root.hidden)cards.forEach(o=>{size(o);draw(o,o.play?cur(o,performance.now()):o.fz||EX[o.id].k)})});
+function cerrar(){if(!root)return;hush();root.hidden=true;document.body.style.overflow='';cancelAnimationFrame(raf);if(abrir.io)abrir.io.disconnect();cards=[];if(last&&last.focus)last.focus()}
+addEventListener('resize',()=>{if(root&&!root.hidden)cards.forEach(o=>{if(o.el.querySelector('.gxan').hidden){vsize(o);vDraw(o);return}size(o);draw(o,o.play?cur(o,performance.now()):o.fz||EX[o.id].k)})});
 window.AimGuia={para,abrir,cerrar,EX,ORDER,_draw:(id,t,bad,cv)=>{const c=(cv||document.getElementById('c')).getContext('2d');c.setTransform(cv?cv.width/320:4,0,0,cv?cv.width/320:4,0,0);D[id](c,t,bad)}};
 })();
