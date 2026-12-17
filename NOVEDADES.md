@@ -1,8 +1,15 @@
-**Recomendación de sensibilidad**
-• Nueva sección «Tu sensibilidad» en la pestaña Aim: te dice si bajarla, subirla o dejarla como está.
-• Se deduce de cómo mueves la mira en tus partidas: si te pasas del objetivo en los flicks, si te quedas corto y necesitas otro empujón, y si la mira tiembla al ajustar.
-• Escribe tu sensibilidad y tus DPI y te da el valor exacto, los cm por vuelta y el comando para la consola (`sensitivity …`). Se queda guardado.
-• Te dice con qué confianza lo recomienda según cuántos flicks hay en tus demos.
+**Ejercicios explicados con animaciones**
+• En la semana de entreno, cada día tiene el botón «Ver ejercicios explicados»: abre todos los ejercicios de ese día animados.
+• Cada animación tiene versión Bien y Mal: counter-strafe, primera bala, flick sin pasarte, tracking, spray, ráfagas, prefire, asomar y volver, AWP, aguantar ángulos y jugar para el trade.
+• Debajo de cada ejercicio del día hay un enlace «Cómo se hace» que abre solo el suyo.
+• También desde «Entreno de hoy» en el resumen. Toca una animación para pausarla.
 
-**De la 1.1**
-• Modo Entreno para analizar las demos que grabas con `record`, semana de entreno con casillas y análisis unas 5 veces más rápido.
+**Análisis más preciso**
+• Trades: solo cuenta que no devolviste una kill si de verdad podías (viste al rival o estabas cerca, no lo tradeó ya otro compañero y la ronda no acabó al momento).
+• Muertes sin apoyo: ya no cuentan las muertes en las que eras el último vivo de tu equipo.
+• Se detecta el arma de cada duelo: los duelos con peor arma que el rival (ecos, pistola contra rifle) no te bajan la nota y salen aparte como «Con peor arma».
+• AUG y SG 553 con mira: límite de velocidad propio para disparar preciso, y sus disparos con zoom ya no cuentan para los flicks, la recomendación de sensibilidad ni los sprays largos.
+• La ronda de cuchillo y lo que pasa después de acabar cada ronda ya no cuentan: marcador, rondas y ADR salen correctos.
+
+**De la 1.2**
+• Recomendación de sensibilidad según cómo mueves la mira, con calculadora de cm por vuelta y comando para la consola.

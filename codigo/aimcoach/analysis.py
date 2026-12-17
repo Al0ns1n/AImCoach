@@ -21,6 +21,23 @@ AUTO = RIFLES | SMGS | {"m249", "negev", "cz75a"}
 SPEED_LIMIT = {**{w: 75 for w in RIFLES}, **{w: 55 for w in SNIPERS},
                **{w: 80 for w in HEAVY_PISTOLS}, **{w: 105 for w in PISTOLS}}
 
+SCOPE_RIFLES = {"aug", "sg556"}
+# Con mira (AUG/SG 553) la velocidad máxima baja a 150 u/s, así que el límite para disparar preciso también baja
+SCOPED_LIMIT = 51
+
+
+def speed_limit(b) -> int | None:
+    """Velocidad máxima para que el primer disparo sea preciso, según el arma y si llevabas la mira puesta."""
+    if b.weapon in SCOPE_RIFLES and b.scoped:
+        return SCOPED_LIMIT
+    return SPEED_LIMIT.get(b.weapon)
+
+
+def zoomed(b) -> bool:
+    """Disparo con mira (AUG/SG 553 o francotirador): la sensibilidad cambia, así que no vale para medir flicks ni la sens."""
+    return bool(b.scoped and (b.weapon in SCOPE_RIFLES or b.wclass == "sniper"))
+
+
 STAND_EYE = 64.0
 HEAD_Z = 61.0          # centro aproximado de la cabeza sobre el origen (de pie)
 DUCK_DROP = 18.0
@@ -364,6 +381,8 @@ def analyze(demo: Demo, player: int) -> Analysis:
                 lost += mine != w
                 A.round_results[demo.round_of(max(int(t) - 64, demo.t0))] = "W" if mine == w else "L"
         A.score = (won, lost)
+        if won + lost:
+            A.rounds = won + lost      # sin ronda de cuchillo ni calentamiento
     except Exception:
         pass
     _metrics(A)
@@ -393,10 +412,10 @@ def _metrics(A: Analysis):
     judged = [b for b in B if b.weapon in SPEED_LIMIT and b.first_speed is not None and (b.wclass != "sniper" or b.scoped)]
     M["strafe_n"] = len(judged)
     if judged:
-        bad = [b for b in judged if b.first_speed > SPEED_LIMIT[b.weapon]]
+        bad = [b for b in judged if b.first_speed > speed_limit(b)]
         M["moving_first_shot_pct"] = _pct(len(bad), len(judged))
         M["moving_first_shot_hit_pct"] = _pct(sum(b.shot_hits[0] for b in bad), len(bad))
-        good = [b for b in judged if b.first_speed <= SPEED_LIMIT[b.weapon]]
+        good = [b for b in judged if b.first_speed <= speed_limit(b)]
         M["still_first_shot_hit_pct"] = _pct(sum(b.shot_hits[0] for b in good), len(good))
         M["speeds"] = [round(b.first_speed) for b in judged if b.wclass in ("rifle", "pistola", "sniper")]
     M["airborne_pct"] = _pct(sum(b.airborne for b in B), len(B))
@@ -408,6 +427,12 @@ def _metrics(A: Analysis):
                                        sum(1 for b in B if b.wclass == "rifle"))
 
     sprays = [b for b in B if b.weapon in AUTO]
+    sw = {}
+    for b in sprays:
+        if b.n >= 5:
+            sw[b.weapon] = sw.get(b.weapon, 0) + 1
+    M["spray_weapon"] = max(sw, key=sw.get) if sw else None
+    M["scoped_rifle_pct"] = _pct(sum(1 for b in B if b.weapon in SCOPE_RIFLES and b.scoped), sum(1 for b in B if b.wclass == "rifle"))
     idx_hits = {}
     for b in sprays:
         for k, h in enumerate(b.shot_hits[:20]):
@@ -419,11 +444,12 @@ def _metrics(A: Analysis):
         n = sum(idx_hits.get(k, [0, 0])[1] for k in range(lo, hi + 1))
         return (_pct(h, n), n)
     M["spray_1"], M["spray_2_4"], M["spray_5_10"], M["spray_11p"] = rate(1, 1), rate(2, 4), rate(5, 10), rate(11, 30)
-    long = [b for b in sprays if b.wclass == "rifle" and b.distance and b.distance > 1400 and b.n >= 8]
+    # con la AUG/SG 553 con mira hacer spray de lejos es razonable: no cuenta
+    long = [b for b in sprays if b.wclass == "rifle" and not zoomed(b) and b.distance and b.distance > 1400 and b.n >= 8]
     M["long_sprays"] = len(long)
     M["long_sprays_bad"] = sum(1 for b in long if b.hits / b.n < 0.2)
 
-    fl = [b for b in B if b.flick]
+    fl = [b for b in B if b.flick and not zoomed(b)]
     M["flicks_n"] = len(fl)
     M["overshoot_pct"] = _pct(sum(b.overshoot for b in fl), len(fl))
     M["undershoot_pct"] = _pct(sum(b.undershoot for b in fl), len(fl))
@@ -431,7 +457,7 @@ def _metrics(A: Analysis):
     M["flick_peak_dps"] = float(np.median(pk)) if len(pk) >= 5 else None
     big = [b.flick_peak_dps for b in fl if b.flick_peak_dps and (b.flick_deg or 0) >= 20]
     M["flick_peak_big_dps"] = float(np.median(big)) if len(big) >= 4 else None
-    st = [b.settle_ratio for b in B if b.settle_ratio and b.wclass != "sniper"]
+    st = [b.settle_ratio for b in B if b.settle_ratio and b.wclass != "sniper" and not zoomed(b)]
     M["settle_ratio"] = float(np.median(st)) if len(st) >= 8 else None
     M["settle_shaky_pct"] = _pct(sum(r > 2.2 for r in st), len(st)) if len(st) >= 8 else None
     M["early_pct"] = _pct(sum(b.early for b in B), len(B))
@@ -476,12 +502,12 @@ def _moments(A: Analysis, demo: Demo):
             mom.append(Moment(b.spot_tick, "placement_side", "Mira lejos del ángulo",
                               f"Tuviste que girar {abs(b.place_yaw):.0f}º para llegar al rival."
                               + (" Perdiste el duelo." if lost else ""), abs(b.place_yaw) / 8 * bonus))
-        lim = SPEED_LIMIT.get(b.weapon)
+        lim = speed_limit(b)
         if lim and b.first_speed and b.first_speed > lim * 1.25 and not b.shot_hits[0]:
             mom.append(Moment(b.t0, "moving", "Disparo en movimiento",
-                              f"Primer disparo con {b.weapon} a {b.first_speed:.0f} u/s (límite ~{lim}). Falló."
+                              f"Primer disparo con {b.weapon.upper()}{' con mira' if b.scoped and b.weapon in SCOPE_RIFLES else ''} a {b.first_speed:.0f} u/s (límite ~{lim}). Falló."
                               + (" Perdiste el duelo." if lost else ""), b.first_speed / lim * bonus))
-        if b.overshoot:
+        if b.overshoot and not zoomed(b):
             mom.append(Moment(b.t0, "overshoot", "Flick pasado de largo",
                               "La mira cruzó al rival y tuviste que volver antes de disparar."
                               + (" Perdiste el duelo." if lost else ""), 2.0 * bonus))
@@ -489,7 +515,7 @@ def _moments(A: Analysis, demo: Demo):
             mom.append(Moment(b.t0, "early", "Disparaste antes de llegar",
                               f"El primer disparo salió a {b.fire_err:.1f}º del rival."
                               + (" Perdiste el duelo." if lost else ""), b.fire_err / 2 * bonus))
-        if b.weapon in AUTO and b.n >= 10 and b.hits / b.n < 0.2:
+        if b.weapon in AUTO and b.n >= 10 and b.hits / b.n < 0.2 and not (zoomed(b) and b.hits / b.n >= 0.1):
             mom.append(Moment(b.t0, "spray", "Spray sin control",
                               f"{b.n} balas, {b.hits} impactos a {d_m:.0f} m."
                               + (" Perdiste el duelo." if lost else ""), b.n / 6 * bonus))
@@ -498,7 +524,7 @@ def _moments(A: Analysis, demo: Demo):
             m.enemy = b.target or 0
             m.key_tick = b.spot_tick if m.kind.startswith("placement") else b.t0
             if m.kind == "moving":
-                m.extra = {"speed": round(b.first_speed or 0), "limit": SPEED_LIMIT.get(b.weapon)}
+                m.extra = {"speed": round(b.first_speed or 0), "limit": speed_limit(b)}
             if m.kind in ("placement_side", "overshoot", "early"):
                 m.extra = {"deg": round(abs(b.place_yaw or 0) if m.kind == "placement_side" else (b.fire_err or 0), 1)}
     for d in A.deaths:
@@ -523,14 +549,14 @@ def weapon_breakdown(A: Analysis) -> dict:
             continue
         pl = [b for b in B if b.place_v_units is not None and b.distance and b.distance > 150]
         mv = [b for b in B if b.first_speed is not None and b.weapon in SPEED_LIMIT]
-        fl = [b for b in B if b.flick]
+        fl = [b for b in B if b.flick and not zoomed(b)]
         close = [b for b in B if b.distance and b.distance * 0.0254 < 18]
         far = [b for b in B if b.distance and b.distance * 0.0254 >= 18]
         out[cls] = dict(
             n=len(B), shots=sum(b.n for b in B), kills=sum(b.killed_target for b in B),
             first_hit=_pct(sum(b.shot_hits[0] for b in B), len(B)),
             accuracy=_pct(sum(b.hits for b in B), sum(b.n for b in B)),
-            moving=_pct(sum(b.first_speed > SPEED_LIMIT[b.weapon] for b in mv), len(mv)),
+            moving=_pct(sum(b.first_speed > speed_limit(b) for b in mv), len(mv)),
             speed_med=float(np.median([b.first_speed for b in mv])) if mv else None,
             place_deg=float(np.median([math.hypot(b.place_yaw, b.place_pitch) for b in pl])) if pl else None,
             place_v=float(np.median([b.place_v_units for b in pl])) if pl else None,

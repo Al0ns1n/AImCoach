@@ -98,11 +98,15 @@ def diagnose_tactics(T: dict, aimM: dict | None = None, per_match: list[tuple[st
 
     # ================= DECISIONES =================
     alone = T.get("death_alone_untraded", 0)
-    if deaths >= 6 and alone / deaths > 0.28:
-        pct = 100 * alone / deaths
+    # las muertes en las que ya no quedaba ningún compañero vivo no cuentan: nadie podía tradearte
+    can_trade = deaths - T.get("death_last_alive", 0)
+    if can_trade >= 6 and alone / can_trade > 0.28:
+        pct = 100 * alone / can_trade
+        last = T.get("death_last_alive", 0)
         issues.append(Issue(
             "alone", "Mueres solo, sin opción de trade", _clamp(30 + pct),
-            f"En {alone} de tus {deaths} muertes ({pct:.0f}%) no había ningún compañero a menos de ~25 m para devolver la kill.",
+            f"En {alone} de tus {can_trade} muertes con compañeros vivos ({pct:.0f}%) no había ninguno a menos de ~25 m para devolver la kill."
+            + ((" No cuenta 1 muerte en la que eras el último vivo." if last == 1 else f" No cuentan {last} muertes en las que eras el último vivo.") if last else ""),
             "Si mueres lejos de tu equipo, tu muerte sale gratis: el rival no paga nada y tu equipo queda en inferioridad.",
             ["Juega a distancia de trade de un compañero: uno asoma y el otro, 1–2 segundos detrás, puede devolver la kill.",
              "Si vas solo a un sitio, juega para dar información y sobrevivir, no para ganar duelos.",
@@ -115,7 +119,7 @@ def diagnose_tactics(T: dict, aimM: dict | None = None, per_match: list[tuple[st
         if tp < 25:
             issues.append(Issue(
                 "trade", "No devuelves las kills de tus compañeros", _clamp(30 + (25 - tp) * 2),
-                f"Cuando un compañero muere cerca de ti, solo devuelves la kill el {tp:.0f}% de las veces ({T['trades_done']} de {to}).",
+                f"Cuando un compañero muere cerca de ti y podías ir a por el rival, solo devuelves la kill el {tp:.0f}% de las veces ({T['trades_done']} de {to}).",
                 "Justo después de una kill, el rival está quieto, recargando o expuesto. Es el mejor momento para ganarle.",
                 ["Cuando caiga un compañero cerca, asoma enseguida al sitio desde el que le han disparado.",
                  "Colócate para poder ver el mismo ángulo que tu compañero, un poco por detrás, no en otra zona.",
@@ -232,7 +236,7 @@ def category_scores(aim_scores: list[tuple[str, float | None]], T: dict, aimM: d
         mov -= 100 * (T.get("death_repeek", 0) + T.get("death_running", 0) + T.get("death_reloading", 0)) / deaths * 0.8
     dec = 100.0
     if deaths:
-        dec -= 100 * T.get("death_alone_untraded", 0) / deaths * 0.45
+        dec -= 100 * T.get("death_alone_untraded", 0) / max(deaths - T.get("death_last_alive", 0), 1) * 0.45
         dec -= 100 * T.get("death_nades", 0) / deaths * 0.4
         dec -= 100 * T.get("early_deaths", 0) / deaths * 0.25
     if T.get("trade_pct") is not None and T.get("trade_opps", 0) >= 5:

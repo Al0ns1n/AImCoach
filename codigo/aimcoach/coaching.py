@@ -202,7 +202,9 @@ def diagnose(M: dict, W: dict | None = None, per_match: list[tuple[str, dict, di
                 "A partir de la cuarta o quinta bala el retroceso domina. Sin compensarlo, el spray sube por encima de la cabeza.",
                 ["Tira la mira hacia abajo desde la primera bala (con el AK el tirón fuerte va en las balas 2–8) y luego sigue el patrón de lado a lado.",
                  "Si tienes que cambiar de objetivo en spray, mantén el tirón hacia abajo mientras mueves de lado.",
-                 "A media/larga distancia no hace falta vaciar el cargador: ráfagas de 3–5 balas."],
+                 "A media/larga distancia no hace falta vaciar el cargador: ráfagas de 3–5 balas."]
+                + (["Haces casi todos los sprays con la AUG/SG 553: su patrón es otro y con mira se mueve menos. Practica el spray con ella, no solo con la AK."]
+                   if M.get("spray_weapon") in ("aug", "sg556") else []),
                 [Drill("Spray en pared", 8,
                        "Partida privada: sv_cheats 1; sv_infinite_ammo 1; sv_showimpacts 1. Spray de 10 balas a un punto de la pared a 10–15 m; "
                        "los impactos deben quedar en un círculo pequeño. AK y M4."),

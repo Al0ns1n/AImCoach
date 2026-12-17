@@ -206,6 +206,31 @@ class Demo:
         fe = self._event("round_freeze_end")
         self.freeze_end_ticks = np.sort(fe["tick"].to_numpy()) if len(fe) else np.array([self.t0])
         self._spotted_cache: dict[tuple[int, int], np.ndarray] = {}
+        if not training:
+            self._mark_knife_rounds()
+        # entre el final de una ronda y el siguiente freezetime: la ronda ya está decidida
+        self.postround = np.zeros(self.n, bool)
+        if not training and len(self.round_ends):
+            fz = np.sort(np.asarray(self.freeze_end_ticks, dtype=np.int64))
+            for te in self.round_ends.tick.to_numpy():
+                nx = fz[fz > int(te)]
+                self.postround[self.idx(int(te)):self.idx(int(nx[0]) if len(nx) else self.t1) + 1] = True
+
+    def _mark_knife_rounds(self):
+        """Las rondas de cuchillo (antes de elegir lado) no cuentan: se tratan como calentamiento."""
+        knife = r"knife|bayonet|karambit|dagger"
+        fe = [int(t) for t in self.freeze_end_ticks]
+        for k, start in enumerate(fe):
+            end = fe[k + 1] if k + 1 < len(fe) else self.t1 + 1
+            d = self.deaths[(self.deaths.tick >= start) & (self.deaths.tick < end)] if len(self.deaths) else self.deaths
+            if not len(d) or not d.weapon.astype(str).str.contains(knife).all():
+                continue
+            f = self.fires[(self.fires.tick >= start) & (self.fires.tick < end)] if len(self.fires) else self.fires
+            w = f.weapon.astype(str) if len(f) else pd.Series([], dtype=str)
+            if (~w.str.contains(knife + r"|grenade|molotov|incgrenade|decoy|flashbang|c4")).any():
+                continue
+            self.warmup = self.warmup.copy()
+            self.warmup[self.idx(start):self.idx(end - 1) + 1] = True
 
     def _event(self, name: str) -> pd.DataFrame:
         if name in getattr(self, "_events", {}):

@@ -2,7 +2,7 @@
 # Construye la carpeta portable "AImCoach" (usa CREAR_EXE.bat).
 from PyInstaller.utils.hooks import collect_all, collect_data_files
 
-datas = [("ui", "ui"), ("aimcoach/assets", "aimcoach/assets"), ("aimcoach/replay_player.js", "aimcoach"), ("icono.ico", ".")]
+datas = [("ui", "ui"), ("aimcoach/assets", "aimcoach/assets"), ("aimcoach/replay_player.js", "aimcoach"), ("aimcoach/guia_ejercicios.js", "aimcoach"), ("icono.ico", ".")]
 binaries, hidden = [], ["aimcoach.pipeline", "aimcoach.analysis", "aimcoach.coaching",
                         "aimcoach.report", "aimcoach.video", "aimcoach.demo_loader", "zstandard",
                         "aimcoach.tactics", "aimcoach.coaching_tactics", "aimcoach.replay", "aimcoach.entreno", "aimcoach.report_entreno", "aimcoach.sensibilidad",

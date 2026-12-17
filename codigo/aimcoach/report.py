@@ -42,12 +42,21 @@ def inline_assets() -> str:
         return '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap">'
 
 
-def _player_js() -> str:
+def _js(name: str) -> str:
     try:
-        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "replay_player.js"), encoding="utf-8") as f:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), encoding="utf-8") as f:
             return f.read()
     except OSError:
         return ""
+
+
+def _player_js() -> str:
+    return _js("replay_player.js")
+
+
+def guia_js() -> str:
+    """Guía visual de ejercicios (animaciones Bien / Mal), compartida con el informe de entreno."""
+    return _js("guia_ejercicios.js").replace("</", "<\\/")
 
 
 def _clamp(x, lo=0.0, hi=100.0):
@@ -247,6 +256,7 @@ def render(A, issues, good, routine, out_path: str, has_video: bool, W: dict | N
            .replace("{{REPLAYS}}", json.dumps(A.replays, separators=(",", ":")).replace("</", "<\\/"))
            .replace("{{MAPLAYERS}}", json.dumps(A.map_layers, separators=(",", ":")))
            .replace("{{REPLAYER}}", _player_js())
+           .replace("{{GUIA}}", guia_js())
            .replace("{{ASSETS}}", inline_assets()))
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(doc)
@@ -399,6 +409,9 @@ code.ok{color:var(--acc);border-color:var(--acc)}
 .wleg{display:flex;flex-wrap:wrap;gap:16px;margin:12px 0 0;font-size:12.5px;color:var(--mut)}
 .wleg span{display:inline-flex;align-items:center;gap:6px}.wleg i{width:10px;height:10px;border-radius:2px;display:inline-block}
 .wkday{margin-top:34px}
+.gxb{margin-top:16px;border-color:rgba(31,203,106,.5);color:var(--acc)}
+.gxl{all:unset;cursor:pointer;margin-top:6px;display:inline-flex;font-size:13px;font-weight:600;color:var(--acc);border-bottom:1px solid transparent}
+.gxl:hover{border-bottom-color:var(--acc)}.gxl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .wkh{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;padding-bottom:16px;border-bottom:1px solid var(--line)}
 .wkh h3{margin:0;font-size:26px;line-height:1.1}.wkh .wkf{color:var(--acc);font-weight:600;margin-top:4px}
 .wkh .wkr{margin-left:auto;display:flex;align-items:center;gap:16px;color:var(--mut);font-size:14px}
@@ -456,7 +469,7 @@ ol.wsteps{list-style:none;margin:0;padding:0;counter-reset:ws}
 .rp-nav button{all:unset;cursor:pointer;font-weight:600;font-size:13px;color:var(--acc)}
 .rp-nav button[disabled]{opacity:.3;pointer-events:none}
 .rp-hint{color:var(--dim);font-size:12px;margin-top:8px}
-</style></head><body>
+</style><script>{{GUIA}}</script></head><body>
 <svg width="0" height="0" style="position:absolute"><defs>
 <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z"/></symbol>
 <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
@@ -532,13 +545,13 @@ function resumen(v){const t=v.tm||{},k=v.kpi,c=v.cats||{},isG=v.id==='general';
     <div class="cap" style="color:var(--acc);font-weight:600">${esc(T.focus)}</div>
     <div class="tbar">${T.blocks.map(b=>`<span style="flex:${b.min};background:${KC[b.kind]}"></span>`).join('')}</div>
     <div class="tlab">${T.blocks.map(b=>`<div style="--c:${KC[b.kind]}"><b class="n">${b.min} min</b><span>${esc(b.name)}</span></div>`).join('')}</div>
-    <button class="vbtn" data-pane="train" style="margin-top:16px">Ver la semana</button></section>`:'';
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px"><button class="vbtn" data-pane="train">Ver la semana</button>${gxIds(T).length?`<button class="vbtn" data-gx="${HOY}">${ICO_PLAY}Ejercicios explicados</button>`:''}</div></section>`:'';
   const areas=[['Aim','aim',CATC.Aim],['Movimiento','mov',CATC.Movimiento],['Decisiones','dec',CATC.Decisiones]].map(([n,key,cc])=>{const fi=(v.issue_html[n]||'').match(/<b>(.*?)<\/b>/);
     return `<div class="area" data-pane="${key}" role="button" tabindex="0"><div class="ah"><span>${n}</span><b class="n">${c[key]==null?'–':Math.round(c[key])}</b></div>
     <div class="mbar"><i style="width:${c[key]||0}%;background:${cc}"></i><span class="t"></span></div><div class="an">${fi?fi[1]:'Sin fallos claros'}</div></div>`}).join('');
   const stats=[['Primera bala',k.first,'%','40%',col(k.first,40,30)],['Precisión',k.acc,'%','35%',col(k.acc,35,22)],['Disparo sin frenar',k.moving,'%','20%',col(k.moving,20,30,false)],
     ['Tiempo hasta daño',k.ttd,' ms','350 ms',col(k.ttd,350,550,false)]].concat(t.duels!=null?[['Duelos de apertura',t.open_n?t.open_win:null,'%','55%',col(t.open_win,55,45)],
-    ['Trades',t.trade_opps?t.trade_pct:null,'%','40%',col(t.trade_pct,40,25)],['Muertes sin apoyo',t.deaths?100*t.death_alone_untraded/t.deaths:null,'%','28%',col(t.deaths?100*t.death_alone_untraded/t.deaths:null,28,35,false)]]:[])
+    ['Trades',t.trade_opps?t.trade_pct:null,'%','40%',col(t.trade_pct,40,25)],['Muertes sin apoyo',t.deaths?100*t.death_alone_untraded/Math.max(1,t.deaths-(t.death_last_alive||0)):null,'%','28%',col(t.deaths?100*t.death_alone_untraded/Math.max(1,t.deaths-(t.death_last_alive||0)):null,28,35,false)]]:[])
     .map(([l,x,u,tg,cc])=>`<div class="kv"><span>${l}</span><span><b class="n" style="color:${cc}">${fmt(x,u)}</b><small class="n">/ ${tg}</small></span></div>`).join('');
   return `<div class="two"><div class="main stack">
      <section><h2>Qué mejorar primero</h2>${prio}</section>
@@ -608,20 +621,20 @@ function mov(v){const t=v.tm||{},k=v.kpi;if(t.duels==null)return `<section><h2>F
   const rows=[['Aguantando',t.hold_win,t.hold_n],['Asomando de lado',t['peek_A/D_win'],t['peek_A/D_n']],['Asomando con W',t.peek_W_win,t.peek_W_n],['Saltando',t.peek_salto_win,t.peek_salto_n],['Agachado',t.crouch_win,t.crouch_n]].filter(r=>r[2]>=3);
   const hmax=Math.max(...v.hist,1);
   return `<div class="bigs">${big.map(([l,x,s,cc])=>`<div><div class="l">${l}</div><div class="v n" style="color:${cc}">${x}</div><div class="s">${s}</div></div>`).join('')}</div>
-   <div class="stack"><div class="cols2"><section><h2>Duelos ganados según cómo empiezan</h2><div class="cap">Entre paréntesis, cuántos duelos</div>
+   <div class="stack"><div class="cols2"><section><h2>Duelos ganados según cómo empiezan</h2><div class="cap">Entre paréntesis, cuántos duelos${t.duels_disadv?`. No cuentan ${t.duels_disadv} con peor arma que el rival (ecos, pistola contra rifle)`:''}</div>
     ${rows.map(([l,x,n])=>`<div class="srow" style="grid-template-columns:170px minmax(0,1fr) 48px"><span>${l} <span style="color:var(--dim)">(${n})</span></span><div class="mbar"><i style="width:${x||0}%;background:${col(x,50,40)}"></i><span class="t" style="left:50%"></span></div><b class="n" style="color:${col(x,50,40)}">${fmt(x,'%')}</b></div>`).join('')}
     <div style="font-size:12px;color:var(--dim);margin-top:8px">La marca gris indica 50%.</div></section>
-   <section><h2>Tu velocidad al disparar</h2><div class="cap">Unidades por segundo en el primer disparo. Con rifle, por encima de 75 la bala ya no va donde apuntas.</div>
+   <section><h2>Tu velocidad al disparar</h2><div class="cap">Unidades por segundo en el primer disparo. Con rifle, por encima de 75 la bala ya no va donde apuntas (con la AUG o la SG 553 con mira, por encima de 51).</div>
     <div class="vbars">${v.hist.map((n,i)=>`<div><span class="n">${n||''}</span><i style="height:${Math.max(2,n/hmax*130)}px;background:${i*20<60?ACC:i*20<80?WARN:BAD}"></i></div>`).join('')}</div>
     <div class="vlab">${v.histL.map(l=>`<span class="n">${l}</span>`).join('')}</div></section></div>
    <section><h2>Fallos de movimiento</h2>${v.issue_html.Movimiento||'<div class="empty">Sin fallos claros de movimiento.</div>'}</section></div>`}
 
 function dec(v){const t=v.tm||{};if(t.duels==null)return `<section><h2>Fallos de decisión</h2>${v.issue_html.Decisiones||'<div class="empty">Sin datos.</div>'}</section>`;
-  const n=t.deaths||1,pa=100*t.death_alone_untraded/n;
-  const big=[['Duelos de apertura',t.open_n?fmt(t.open_win,'%'):'–',`ganados de ${t.open_n}`,t.open_n>=4?col(t.open_win,55,45):'var(--text)'],['Trades',`${t.trades_done}/${t.trade_opps}`,'kills devueltas',t.trade_opps>=5?col(t.trade_pct,40,25):'var(--text)'],
-    ['Muertes sin apoyo',`${t.death_alone_untraded}/${t.deaths}`,'nadie a 25 m',col(pa,28,35,false)],['Granadas sin usar',t.nades_left_total,`al morir, en ${t.death_nades} muertes`,t.death_nades/n>.2?BAD:ACC],
+  const n=t.deaths||1,nt=Math.max(1,(t.deaths||0)-(t.death_last_alive||0)),pa=100*t.death_alone_untraded/nt;
+  const big=[['Duelos de apertura',t.open_n?fmt(t.open_win,'%'):'–',`ganados de ${t.open_n}`,t.open_n>=4?col(t.open_win,55,45):'var(--text)'],['Trades',`${t.trades_done}/${t.trade_opps}`,'kills devueltas cuando podías',t.trade_opps>=5?col(t.trade_pct,40,25):'var(--text)'],
+    ['Muertes sin apoyo',`${t.death_alone_untraded}/${nt}`,t.death_last_alive?`nadie a 25 m (sin contar ${t.death_last_alive} como último vivo)`:'nadie a 25 m',col(pa,28,35,false)],['Granadas sin usar',t.nades_left_total,`al morir, en ${t.death_nades} muertes`,t.death_nades/n>.2?BAD:ACC],
     ['Flashes',`${t.enemies_flashed}/${t.team_flashed}`,'enemigos / compañeros',t.team_flashed>=3&&t.team_flashed>=t.enemies_flashed*.5?BAD:ACC],['Clutches',`${t.clutch_win}/${t.clutch_n}`,'ganados / jugados','var(--text)']];
-  const cc={'Duelo de cara':'#5A5A5A','Sin poder disparar':BAD,'Desde un lado/espalda':'#A78BFA','Corriendo':'#4EA1FF','Re-peek':'#2DD4BF','Recargando':WARN,'Cegado':'#F472B6'};
+  const cc={'Duelo de cara':'#5A5A5A','Con peor arma':'#8B7355','Sin poder disparar':BAD,'Desde un lado/espalda':'#A78BFA','Corriendo':'#4EA1FF','Re-peek':'#2DD4BF','Recargando':WARN,'Cegado':'#F472B6'};
   const cs=Object.entries(t.death_causes||{}).sort((a,b)=>b[1]-a[1]);
   const ph=t.death_phase||{},pmax=Math.max(1,...Object.values(ph));
   const zones=(t.zones||[]).filter(z=>z.kills+z.deaths>=2),zm=Math.max(1,...zones.map(z=>Math.abs(z.kills-z.deaths)));
@@ -643,6 +656,8 @@ const KC={warm:'#5A5A5A',drill:'#1FCB6A',dm:'#4EA1FF',test:'#A78BFA'},KN={warm:'
 const DK='aimcoach-semana-'+META.stamp,MEM={};
 let selDay=Math.min(HOY,Math.max(WEEK.length-1,0));
 const dayMin=d=>d.blocks.reduce((a,b)=>a+b.min,0);
+const guia=n=>window.AimGuia?AimGuia.para(n):[],gxIds=d=>d.blocks.flatMap(b=>guia(b.name));
+const ICO_PLAY='<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1.5v9l7-4.5z" fill="currentColor"/></svg>';
 function getDone(i){try{const v=localStorage.getItem(DK+'-'+i);if(v)return JSON.parse(v)}catch(_){}return MEM[i]||[]}
 function setDone(i,arr){MEM[i]=arr;try{localStorage.setItem(DK+'-'+i,JSON.stringify(arr))}catch(_){}}
 function wdCard(d,i){const done=getDone(i).length,n=d.blocks.length;
@@ -654,11 +669,12 @@ function wdDetail(i){const d=WEEK[i];if(!d)return '';const done=getDone(i),n=d.b
   return `<div class="wkh"><div><h3>${esc(d.day)}</h3><div class="wkf">${esc(d.focus)}</div></div>
     <div class="wkr"><span><b class="n">${dayMin(d)} min</b></span><span class="n">${done.length} de ${n} hechos</span><span class="wprog"><i style="width:${done.length/n*100}%"></i></span>
     <button class="wchk" id="wkall" role="checkbox" aria-checked="${all}"><i>${all?'✓':''}</i>${all?'Día hecho':'Marcar todo'}</button></div></div>
+    ${gxIds(d).length?`<button class="vbtn gxb" data-gx="${i}">${ICO_PLAY}Ver ejercicios explicados</button>`:''}
     <ol class="wsteps">${d.blocks.map((b,k)=>{const ok=done.includes(k);return `<li class="${ok?'done':''}"><span class="kb" style="background:${KC[b.kind]}"></span>
-      <div><div class="wn"><b>${esc(b.name)}</b><span class="n">${b.min} min · ${KN[b.kind]}</span></div><p>${esc(b.how)}</p></div>
+      <div><div class="wn"><b>${esc(b.name)}</b><span class="n">${b.min} min · ${KN[b.kind]}</span></div><p>${esc(b.how)}</p>${guia(b.name).length?`<button class="gxl" data-gxb="${k}">Cómo se hace</button>`:''}</div>
       <button class="wchk" data-k="${k}" role="checkbox" aria-checked="${ok}" aria-label="Marcar ${esc(b.name)} como hecho"><i>${ok?'✓':''}</i>${ok?'Hecho':'Marcar'}</button></li>`}).join('')}</ol>`}
 function semana(){if(!WEEK.length)return '<div class="empty">Sin plan de entreno.</div>';
-  return `<h2>Tu semana de entreno</h2><div class="cap">Unos 45 minutos de entreno mecánico al día, centrado en tus fallos. Elige un día para ver sus ejercicios en orden y márcalos al terminar. Graba cada sesión con <code>record entreno</code> en la consola y analízala en el modo Entreno de la app para ver si mejoras.</div>
+  return `<h2>Tu semana de entreno</h2><div class="cap">Unos 45 minutos de entreno mecánico al día, centrado en tus fallos. Elige un día para ver sus ejercicios en orden y márcalos al terminar. Con <b>Ver ejercicios explicados</b> ves cada uno animado, bien y mal hecho. Graba cada sesión con <code>record entreno</code> en la consola y analízala en el modo Entreno de la app para ver si mejoras.</div>
     <div class="wkstrip" role="tablist" aria-label="Días de la semana">${WEEK.map(wdCard).join('')}</div>
     <div class="wleg">${Object.keys(KC).filter(k=>WEEK.some(d=>d.blocks.some(b=>b.kind===k))).map(k=>`<span><i style="background:${KC[k]}"></i>${KN[k]}</span>`).join('')}</div>
     <section class="wkday" id="wkday" role="tabpanel">${wdDetail(selDay)}</section>`}
@@ -699,6 +715,9 @@ function setPane(id){curPane=id;const v=cur();v.querySelectorAll('.pane').forEac
   if(id==='train'){const w=v.querySelector('.wd.on'),st=v.querySelector('.wkstrip');if(w&&st)st.scrollLeft=Math.max(0,w.offsetLeft-st.offsetLeft-8)}}
 document.addEventListener('click',e=>{
   if(e.target.closest('[data-rp]'))return;
+  const gx=e.target.closest('[data-gx],[data-gxb]');if(gx&&window.AimGuia){
+    if(gx.dataset.gxb!=null){const b=WEEK[selDay].blocks[+gx.dataset.gxb];AimGuia.abrir(guia(b.name),b.name,'Otros ejercicios')}
+    else{const d=WEEK[+gx.dataset.gx];AimGuia.abrir(gxIds(d),'Ejercicios del '+d.day.toLowerCase(),'Para tus partidas y otros días')}return}
   const wd=e.target.closest('.wd');if(wd){selDay=+wd.dataset.d;redrawWeek();return}
   const wc=e.target.closest('.wchk');if(wc){let done=getDone(selDay).slice();
     if(wc.id==='wkall')done=done.length===WEEK[selDay].blocks.length?[]:WEEK[selDay].blocks.map((_,k)=>k);

@@ -16,6 +16,28 @@ GRENADE_FIRE = {"weapon_flashbang", "weapon_smokegrenade", "weapon_hegrenade", "
 NON_DUEL_WEAPONS = ("hegrenade", "inferno", "molotov", "incgrenade", "world", "planted_c4", "decoy", "flashbang", "smokegrenade")
 ALONE_DIST = 1000     # ~25 m: más lejos, nadie puede tradearte
 TRADE_WINDOW = 5 * S
+TRADE_NEAR = 700      # ~18 m: a esta distancia del asesino tenías opción aunque no le vieras
+
+
+def weapon_tier(name) -> float:
+    """Fuerza aproximada del arma que llevas en la mano (nombre de la demo: 'AK-47', 'MP9', 'Glock-18'...)."""
+    n = str(name or "").lower()
+    if not n or n == "none" or any(k in n for k in ("knife", "bayonet", "karambit", "dagger", "grenade", "flashbang", "molotov",
+                                                    "incendiary", "decoy", "c4", "zeus", "taser")):
+        return 0.0
+    if any(k in n for k in ("awp", "ak-47", "m4a", "m4a1", "aug", "sg 553", "sg553", "famas", "galil", "ssg", "scar", "g3sg1")):
+        return 3.0
+    if any(k in n for k in ("mac-10", "mp9", "mp7", "mp5", "ump", "p90", "bizon", "nova", "xm1014", "mag-7", "sawed", "m249", "negev")):
+        return 2.0
+    if "desert eagle" in n or "deagle" in n or "r8" in n:
+        return 1.5
+    return 1.0
+
+
+def disadvantage(mine, theirs) -> bool:
+    """Peor arma que el rival (pistola contra subfusil o rifle, subfusil contra rifle). Con cuchillo en la mano no cuenta: es decisión tuya."""
+    a, b = weapon_tier(mine), weapon_tier(theirs)
+    return a > 0 and b - a >= 1.0
 
 
 @dataclass
@@ -29,6 +51,9 @@ class Duel:
     crouch: bool
     side: str             # "T" | "CT"
     opening: bool = False
+    weapon: str = ""
+    enemy_weapon: str = ""
+    disadv: bool = False
 
 
 @dataclass
@@ -53,6 +78,10 @@ class Death:
     thrusmoke: bool = False
     killer_sid: int = 0
     repeek_kill: int = 0
+    last_alive: bool = False     # no quedaba ningún compañero vivo: nadie podía tradearte
+    weapon: str = ""
+    killer_weapon: str = ""
+    disadv: bool = False
 
 
 @dataclass
@@ -143,6 +172,9 @@ def analyze_tactics(demo: Demo, player: int) -> Tactics:
     D = D[[live[demo.idx(t)] for t in D.tick]] if len(D) else D
     D = D[(D.attacker_steamid != 0) & (D.attacker_steamid != D.user_steamid)]
     team_of = lambda sid, i: demo.p[sid]["team_num"][i] if sid in demo.p else None
+    # tras acabar la ronda (ya decidida) las muertes no cuentan para duelos, trades ni apoyo
+    if len(D):
+        D = D[[not demo.postround[demo.idx(int(t))] for t in D.tick]]
 
     # rondas (por fin de freezetime)
     fe = [int(t) for t in demo.freeze_end_ticks if not demo.warmup[demo.idx(t)]]
@@ -183,8 +215,10 @@ def analyze_tactics(demo: Demo, player: int) -> Tactics:
             continue
         c = _contact(demo, player, enemy, t)
         moving, peek, crouch = _peek_kind(me, c)
+        ib = max(demo.idx(t) - 1, 0)
+        mw, ew = str(me["weapon"][ib] or ""), str(demo.p[enemy]["weapon"][ib] or "")
         T.duels.append(Duel(t, won, enemy, c + demo.t0, moving, peek, crouch,
-                            _side(me["team_num"][demo.idx(t)]), t in opening_ticks))
+                            _side(me["team_num"][demo.idx(t)]), t in opening_ticks, mw, ew, disadvantage(mw, ew)))
         if won:
             T.kill_places[str(me["place"][demo.idx(t)] or "?")] += 1
 
@@ -210,15 +244,19 @@ def analyze_tactics(demo: Demo, player: int) -> Tactics:
         # ¿te tradearon?
         later = D[(D.user_steamid == killer) & (D.tick > t) & (D.tick <= t + TRADE_WINDOW)]
         de.traded = bool(len(later))
-        # ¿solo? distancia al compañero vivo más cercano
-        best = 1e9
+        # ¿solo? distancia al compañero vivo más cercano (si no queda ninguno vivo no es un fallo: eras el último)
+        best, mates = 1e9, 0
         for sid, d in demo.p.items():
             if sid == player or d["team_num"][ib] != my_team or not d["alive"][ib]:
                 continue
+            mates += 1
             dist = math.hypot(d["X"][ib] - me["X"][ib], d["Y"][ib] - me["Y"][ib])
             if dist == dist:
                 best = min(best, dist)
-        de.alone = best > ALONE_DIST
+        de.last_alive = mates == 0
+        de.alone = mates > 0 and best > ALONE_DIST
+        de.weapon, de.killer_weapon = str(me["weapon"][ib] or ""), str(demo.p[killer]["weapon"][ib] or "")
+        de.disadv = disadvantage(de.weapon, de.killer_weapon)
         # ¿desde un ángulo que no mirabas?
         k = demo.p[killer]
         ang = math.degrees(math.atan2(k["Y"][ib] - me["Y"][ib], k["X"][ib] - me["X"][ib]))
@@ -253,20 +291,37 @@ def analyze_tactics(demo: Demo, player: int) -> Tactics:
         except Exception:
             pass
 
-    # trades que podías hacer tú
+    # trades que podías hacer tú: solo cuenta si de verdad tenías opción
+    round_end_ticks = np.sort(demo.round_ends.tick.to_numpy()) if len(demo.round_ends) else np.array([])
     for _, r in D.iterrows():
         v, kl, t = int(r.user_steamid), int(r.attacker_steamid), int(r.tick)
         if v == player or v not in demo.p or kl not in demo.p:
             continue
         ib = max(demo.idx(t) - 1, 0)
-        if team_of(v, ib) != me["team_num"][ib] or not me["alive"][ib]:
+        if team_of(v, ib) != me["team_num"][ib] or team_of(kl, ib) == me["team_num"][ib] or not me["alive"][ib]:
             continue
-        vd = demo.p[v]
+        vd, kd = demo.p[v], demo.p[kl]
         if math.hypot(vd["X"][ib] - me["X"][ib], vd["Y"][ib] - me["Y"][ib]) > 1100:
             continue
-        T.trade_opps += 1
-        if len(D[(D.attacker_steamid == player) & (D.user_steamid == kl) & (D.tick > t) & (D.tick <= t + TRADE_WINDOW)]):
+        # la ronda se acabó justo después (era el último rival, explotó la bomba...): no había nada que tradear
+        nxt = round_end_ticks[round_end_ticks > t]
+        if len(nxt) and nxt[0] - t < int(1.5 * S):
+            continue
+        after = D[(D.user_steamid == kl) & (D.tick > t) & (D.tick <= t + TRADE_WINDOW)]
+        mine = after[after.attacker_steamid == player]
+        if len(mine):
+            T.trade_opps += 1
             T.trades_done += 1
+            continue
+        if len(after):          # otro compañero ya lo tradeó
+            continue
+        # ¿llegaste a verle o estabas lo bastante cerca para ir a por él?
+        i = demo.idx(t)
+        sp = demo.spotted_by(kl, player)
+        saw = bool(sp[i:i + TRADE_WINDOW].any()) if sp is not None else False
+        near = math.hypot(kd["X"][ib] - me["X"][ib], kd["Y"][ib] - me["Y"][ib]) < TRADE_NEAR
+        if saw or near:
+            T.trade_opps += 1
 
     # granadas
     lv = [live[demo.idx(t)] for t in my_fires.tick] if len(my_fires) else []
@@ -359,7 +414,8 @@ def _pct(a, b):
 
 def tactics_metrics(T: Tactics):
     M = {}
-    du = T.duels
+    M["duels_disadv"] = sum(d.disadv for d in T.duels)
+    du = [d for d in T.duels if not d.disadv]      # los duelos con peor arma (ecos, pistola contra rifle) no cuentan
     hold = [d for d in du if not d.moving]
     peek = [d for d in du if d.moving]
     M["duels"] = len(du)
@@ -376,7 +432,7 @@ def tactics_metrics(T: Tactics):
     de = T.deaths
     n = len(de)
     M["deaths"] = n
-    for k in ("traded", "alone", "flank", "flashed", "running", "reloading", "repeek", "postplant", "thrusmoke"):
+    for k in ("traded", "alone", "flank", "flashed", "running", "reloading", "repeek", "postplant", "thrusmoke", "last_alive", "disadv"):
         M[f"death_{k}"] = sum(getattr(d, k) for d in de)
         M[f"death_{k}_pct"] = _pct(M[f"death_{k}"], n)
     M["death_flank_noshot"] = sum(d.flank and not d.shot_back for d in de)
@@ -404,6 +460,7 @@ def tactics_metrics(T: Tactics):
         elif d.flank and not d.shot_back: c = "Desde un lado/espalda"
         elif d.running: c = "Corriendo"
         elif not d.shot_back: c = "Sin poder disparar"
+        elif d.disadv: c = "Con peor arma"
         else: c = "Duelo de cara"
         causes[c] += 1
     M["death_causes"] = dict(causes)
