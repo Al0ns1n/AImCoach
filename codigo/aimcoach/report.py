@@ -200,12 +200,23 @@ def _view_data(vid, label, A, W, issues, good, has_video, TM=None, cats=None, ro
                  acc=M.get("accuracy_pct"), adr=M.get("adr"), moving=M.get("moving_first_shot_pct"), ttd=M.get("ttd_ms_median")),
         scores=[[n, v] for n, v in scores(M, W)], place=place, spray=spray_rows, hist=hist, histL=[str(b) for b in bins] + ["240+"],
         hits=hg, moments=moms, weapons=weapons, timeline=rounds_timeline, tm=TM, cats=cats, overall=ov, grade=grade(ov),
+        vod=[dict(map=map_label(x['map']), rounds=x['rounds']) for x in (getattr(A, 'vod', None) or [])],
         issue_html={k: "".join(v) for k, v in by_cat.items()}, issue_n={k: len(v) for k, v in by_cat.items()},
         top=[dict(title=i.title, cat=getattr(i, "category", "Aim"), ev=i.evidence, stat=_stat_of(i.evidence), rp=example(i),
                   level=i.level) for i in top[:3]],
         good=list(good or []),
         sens=_sens(M),
     )
+
+
+def week_data(routine) -> list[dict]:
+    """Rutina semanal (build_routine) en el formato que pinta la semana de entreno."""
+    def kind(i, b):
+        n = b.name.lower()
+        return "warm" if i == 0 and "calent" in n else "dm" if "deathmatch" in n else "test" if "benchmark" in n else "drill"
+    return [dict(day=d["day"], focus=d["focus"],
+                 blocks=[dict(name=b.name, min=b.minutes, how=b.how, kind=kind(i, b)) for i, b in enumerate(d["blocks"])])
+            for d in routine]
 
 
 def render(A, issues, good, routine, out_path: str, has_video: bool, W: dict | None = None, per_match=None,
@@ -228,12 +239,7 @@ def render(A, issues, good, routine, out_path: str, has_video: bool, W: dict | N
     elif per_match and per_match[0][4]:
         views[0]["tm"] = per_match[0][4]
 
-    def kind(i, b):
-        n = b.name.lower()
-        return "warm" if i == 0 and "calent" in n else "dm" if "deathmatch" in n else "test" if "benchmark" in n else "drill"
-    week = [dict(day=d["day"], focus=d["focus"],
-                 blocks=[dict(name=b.name, min=b.minutes, how=b.how, kind=kind(i, b)) for i, b in enumerate(d["blocks"])])
-            for d in routine]
+    week = week_data(routine)
 
     src = per_match if multi else [(map_label(A.map_name), A, W, issues, TM, cats, good)]
     matches = []
@@ -255,11 +261,13 @@ def render(A, issues, good, routine, out_path: str, has_video: bool, W: dict | N
            .replace("{{DATA}}", json.dumps(views).replace("</", "<\\/"))
            .replace("{{REPLAYS}}", json.dumps(A.replays, separators=(",", ":")).replace("</", "<\\/"))
            .replace("{{MAPLAYERS}}", json.dumps(A.map_layers, separators=(",", ":")))
+           .replace("{{VODDATA}}", json.dumps(getattr(A, "vod_data", {}) or {}, separators=(",", ":")).replace("</", "<\\/"))
            .replace("{{REPLAYER}}", _player_js())
            .replace("{{GUIA}}", guia_js())
            .replace("{{ASSETS}}", inline_assets()))
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(doc)
+    return views, matches
 
 
 TEMPLATE = r"""<!DOCTYPE html>
@@ -468,6 +476,24 @@ ol.wsteps{list-style:none;margin:0;padding:0;counter-reset:ws}
 .rp-nav{display:flex;justify-content:space-between;align-items:center;margin-top:16px;color:var(--dim);font-size:13px}
 .rp-nav button{all:unset;cursor:pointer;font-weight:600;font-size:13px;color:var(--acc)}
 .rp-nav button[disabled]{opacity:.3;pointer-events:none}
+[data-app][hidden]{display:none!important}
+.toprog{display:flex;align-items:center;gap:20px;flex-wrap:wrap;border:1px solid var(--line2);border-left:3px solid var(--acc);border-radius:6px;padding:18px 20px}.toprog>div{flex:1;min-width:260px}.toprog .cap{margin-bottom:0}
+.vodg{margin-top:22px}.vodh{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}.vodh h3{margin:0;font-size:20px}.vods{font-weight:700;color:var(--mut);font-size:18px}.vodh .vbtn{margin-left:auto}
+.vodr{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.vrd{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line2);border-left:3px solid #555;border-radius:4px;background:#151515}
+.vrd.W{border-left-color:var(--acc)}.vrd.L{border-left-color:var(--bad)}.vrd:hover{border-color:#3a3a3a;background:#1a1a1a}.vrd:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.vt{display:flex;align-items:center;gap:8px}.vt b{font-size:16px}.vside{font-size:11px;font-weight:700;padding:1px 6px;border-radius:3px}.vside.T{background:rgba(232,163,61,.18);color:#e8a33d}.vside.CT{background:rgba(90,162,240,.18);color:#5aa2f0}
+.vres{font-size:13px;color:var(--mut)}.vsc{margin-left:auto;font-size:13px;color:var(--dim)}.vst{font-size:13px;color:var(--sub)}
+.vmk{display:flex;align-items:center;gap:4px;font-size:12.5px;color:var(--mut)}.vmk i{width:8px;height:8px;border-radius:50%;display:inline-block}.vmk .ok{color:var(--acc)}
+#rv-marks{position:absolute;left:0;right:0;top:-10px;height:8px;pointer-events:none}#rv-marks i{position:absolute;top:0;width:4px;height:9px;border-radius:2px;transform:translateX(-2px)}
+.rv-only{display:none}#rp.rv .rv-only{display:inline-block}#rp.rv #rp-key,#rp.rv #rp-keymark{display:none}
+.rv-sum{color:var(--sub);font-size:14px;margin:6px 0 14px}.rv-list{list-style:none;margin:0;padding:0}
+.rv-list li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:8px 0;font-size:13.5px}
+.rv-list li>button{all:unset;cursor:pointer;flex:1;display:flex;gap:8px;align-items:baseline}.rv-list li>button:hover b{color:var(--acc)}
+.rv-list .tm{color:var(--dim);font-variant-numeric:tabular-nums;min-width:34px}.rv-list .ex{all:unset;cursor:pointer;font-size:12px;font-weight:600;color:var(--acc);white-space:nowrap}
+.rv-list i{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.rv-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:14px}.rv-chips button{all:unset;cursor:pointer;font-size:12px;font-weight:700;width:30px;text-align:center;padding:4px 0;border-radius:3px;background:#1d1d1d;color:var(--mut);border-bottom:2px solid transparent}
+.rv-chips button.W{border-bottom-color:var(--acc)}.rv-chips button.L{border-bottom-color:var(--bad)}.rv-chips button.on{background:#2c2c2c;color:#fff}
 .rp-hint{color:var(--dim);font-size:12px;margin-top:8px}
 </style><script>{{GUIA}}</script></head><body>
 <svg width="0" height="0" style="position:absolute"><defs>
@@ -492,14 +518,16 @@ ol.wsteps{list-style:none;margin:0;padding:0;counter-reset:ws}
 <div id="rp" hidden><div class="rp-box">
   <div class="rp-main"><canvas id="rp-cv"></canvas>
     <div class="rp-ctrl"><button id="rp-restart" title="Desde el principio">⟲</button><button id="rp-play">▶</button>
-      <div class="rp-scrubw"><span id="rp-keymark"></span><input type="range" id="rp-scrub" min="0" max="100" step="0.01" value="0" aria-label="Avance"></div>
-      <button data-rp-speed="0.5">0,5x</button><button data-rp-speed="1" class="on">1x</button><button id="rp-key">Momento clave</button></div>
+      <div class="rp-scrubw"><span id="rp-keymark"></span><div id="rv-marks"></div><input type="range" id="rp-scrub" min="0" max="100" step="0.01" value="0" aria-label="Avance"></div>
+      <button data-rp-speed="0.5">0,5x</button><button data-rp-speed="1" class="on">1x</button><button data-rp-speed="2" class="rv-only">2x</button><button id="rp-key">Momento clave</button>
+      <button id="rv-follow" class="rv-only on" aria-pressed="true">Seguirme</button><button id="rv-stop" class="rv-only on" aria-pressed="true">Parar en cada fallo</button></div>
     <div class="rp-hint">Vista desde arriba. El minimapa se calcula con la partida: sitios A y B en magenta, base CT en cian y base T en amarillo; nombres en cian del lado CT y en amarillo del lado T; más claro, más alto. Espacio para pausar, flechas para avanzar, Esc para cerrar.</div>
   </div>
   <div class="rp-side"><button id="rp-close" title="Cerrar">✕</button><div id="rp-side"></div></div>
 </div></div>
 <script type="application/json" id="rp-data">{{REPLAYS}}</script>
 <script type="application/json" id="map-data">{{MAPLAYERS}}</script>
+<script type="application/json" id="vod-data">{{VODDATA}}</script>
 <script>
 const VIEWS={{DATA}},KINDS={{KINDS}},MULTI={{MULTI}},CATC={{CATCOLOR}},META={{META}};
 const RP=JSON.parse(document.getElementById('rp-data').textContent),MAPL=JSON.parse(document.getElementById('map-data').textContent);
@@ -523,7 +551,7 @@ function header(v){const k=v.kpi,m=META.matches,isG=v.id==='general';
   const sub=isG&&MULTI?`${m.length} partidas analizadas, ${v.rounds} rondas`:`${esc(v.label)}, ${v.rounds} rondas${mine&&mine.won+mine.lost?` · ${mine.won} : ${mine.lost}`:''}`;
   const wins=m.filter(x=>x.res==='win').length;
   const hs=[['K/D',fmt(k.kills/Math.max(k.deaths,1),'',2)],['ADR',fmt(k.adr)],['HS',fmt(k.hs,'%')],isG&&MULTI?['Victorias',`${wins} de ${m.length}`]:['K–D',`${k.kills}–${k.deaths}`]];
-  const tabs=[['res','Resumen'],['aim','Aim',v.issue_n.Aim],['mov','Movimiento',v.issue_n.Movimiento],['dec','Decisiones',v.issue_n.Decisiones],['plays','Jugadas',v.moments.filter(x=>x.rp&&RP[x.rp]).length]].concat(isG?[['train','Entreno']]:[]);
+  const tabs=[['res','Resumen'],['aim','Aim',v.issue_n.Aim],['mov','Movimiento',v.issue_n.Movimiento],['dec','Decisiones',v.issue_n.Decisiones],['plays','Jugadas',v.moments.filter(x=>x.rp&&RP[x.rp]).length]].concat((v.vod||[]).length?[['vod','VOD',v.vod.reduce((a,g)=>a+g.rounds.length,0)]]:[]);
   return `<section class="band"><div class="wrap">
    <div class="prof"><div class="av">${esc(META.name.slice(0,1).toUpperCase())}</div>
     <div class="who"><h1>${esc(META.name)}</h1><div>${sub}</div></div>
@@ -540,12 +568,9 @@ function resumen(v){const t=v.tm||{},k=v.kpi,c=v.cats||{},isG=v.id==='general';
     ${ms.map(m=>{const rc=m.res==='win'?ACC:m.res==='loss'?BAD:'var(--mut)';const rr=m.results.split('').map((x,i)=>`<i class="${x}${i===12?' s':''}"></i>`).join('');
       return `<div class="mrow" data-go="${m.id}"><span class="c" style="background:${rc};margin:14px 0;padding:0;border:0;border-radius:2px"></span><span class="c"><b>${esc(m.name)}</b><div class="rnds">${rr}</div></span>
       <span class="c n" style="color:${rc};font-weight:700">${m.won+m.lost?m.won+' : '+m.lost:'–'}</span><span class="c r n">${m.k}–${m.d}</span><span class="c r n">${fmt(m.adr)}</span><span class="c r n">${fmt(m.hs,'%')}</span><span class="c r n" style="font-weight:700;color:${sc(m.ov)}">${fmt(m.ov)}</span></div>`}).join('')}</div>`;
-  const T=WEEK[HOY];
-  const today=isG&&T?`<section><div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><h2>Entreno de hoy, ${esc(T.day.toLowerCase())}</h2><span class="n" style="color:var(--mut)">${dayMin(T)} min</span></div>
-    <div class="cap" style="color:var(--acc);font-weight:600">${esc(T.focus)}</div>
-    <div class="tbar">${T.blocks.map(b=>`<span style="flex:${b.min};background:${KC[b.kind]}"></span>`).join('')}</div>
-    <div class="tlab">${T.blocks.map(b=>`<div style="--c:${KC[b.kind]}"><b class="n">${b.min} min</b><span>${esc(b.name)}</span></div>`).join('')}</div>
-    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px"><button class="vbtn" data-pane="train">Ver la semana</button>${gxIds(T).length?`<button class="vbtn" data-gx="${HOY}">${ICO_PLAY}Ejercicios explicados</button>`:''}</div></section>`:'';
+  const today=isG?`<section class="toprog"><div><h2>Tus ejercicios están en Progreso</h2>
+    <div class="cap">El plan de entreno ya no sale de un solo análisis: se calcula con todas tus partidas recientes, así es más exacto. Lo tienes junto a tu evolución día a día en <b>Progreso</b>, en la pantalla principal de AImCoach.</div></div>
+    <button class="vbtn" data-app="progress" hidden>Abrir Progreso</button></section>`:'';
   const areas=[['Aim','aim',CATC.Aim],['Movimiento','mov',CATC.Movimiento],['Decisiones','dec',CATC.Decisiones]].map(([n,key,cc])=>{const fi=(v.issue_html[n]||'').match(/<b>(.*?)<\/b>/);
     return `<div class="area" data-pane="${key}" role="button" tabindex="0"><div class="ah"><span>${n}</span><b class="n">${c[key]==null?'–':Math.round(c[key])}</b></div>
     <div class="mbar"><i style="width:${c[key]||0}%;background:${cc}"></i><span class="t"></span></div><div class="an">${fi?fi[1]:'Sin fallos claros'}</div></div>`}).join('');
@@ -694,11 +719,20 @@ function plays(v){
   return `${v.timeline?`<section style="margin-bottom:12px"><h2>Ronda a ronda</h2><div class="cap">Cada cuadro es un fallo; la línea de abajo, ronda ganada (verde) o perdida (rojo). Pulsa uno para ver la jugada.</div>${timeline(v)}</section>`:''}
    <div class="chips">${chips}</div><div class="moms">${rows||'<div class="empty">Sin momentos destacados.</div>'}</div>`}
 
+function vod(v){
+  const cc={Aim:CATC.Aim,Movimiento:CATC.Movimiento,Decisiones:CATC.Decisiones};
+  return `<section><h2>VOD: todas tus rondas</h2><div class="cap">Cada ronda entera, de la primera a la última, vista desde arriba. Tus fallos están marcados en la línea de tiempo y el vídeo se para en cada uno para que veas qué pasó.</div>
+  ${v.vod.map((g,gi)=>{const ids=g.rounds.map(r=>r.id).join(','),last=g.rounds[g.rounds.length-1],sc=last?last.score:[0,0];
+   return `<div class="vodg"><div class="vodh"><h3>${esc(g.map)}</h3><span class="vods n">${sc[0]} : ${sc[1]}</span><button class="vbtn" data-rv="${g.rounds[0].id}" data-rv-list="${ids}" data-rv-auto="1">${ICO_PLAY}Ver la partida entera</button></div>
+   <div class="vodr">${g.rounds.map(r=>`<button class="vrd ${r.res}" data-rv="${r.id}" data-rv-list="${ids}" aria-label="Ronda ${r.round}: ${r.res==='W'?'ganada':r.res==='L'?'perdida':'sin resultado'}">
+     <span class="vt"><b>R${r.round}</b><span class="vside ${r.side}">${r.side}</span><span class="vres">${r.res==='W'?'Ganada':r.res==='L'?'Perdida':''}</span><span class="vsc n">${r.score[0]}:${r.score[1]}</span></span>
+     <span class="vst">${r.kills} kill${r.kills===1?'':'s'} · ${r.dmg} daño${r.death?` · moriste a los ${Math.round(r.death.secs)} s`:' · sobreviviste'}</span>
+     <span class="vmk">${r.marks?`${r.cats.map(c=>`<i style="background:${cc[c]||'#888'}"></i>`).join('')}${r.marks} fallo${r.marks===1?'':'s'}`:'<span class="ok">Sin fallos</span>'}</span></button>`).join('')}</div></div>`}).join('')}</section>`}
 function renderView(v){const el=document.createElement('div');el.className='view';el.id='view-'+v.id;el.hidden=true;
   el.innerHTML=header(v)+`<main class="wrap">
    <div class="pane on" data-pane="res">${resumen(v)}</div><div class="pane" data-pane="aim">${aim(v)}</div><div class="pane" data-pane="mov">${mov(v)}</div>
-   <div class="pane" data-pane="dec">${dec(v)}</div><div class="pane" data-pane="plays">${plays(v)}</div>
-   ${v.id==='general'?`<div class="pane" data-pane="train">${semana()}</div>`:''}</main>`;
+   <div class="pane" data-pane="dec">${dec(v)}</div><div class="pane" data-pane="plays">${plays(v)}</div>${(v.vod||[]).length?`<div class="pane" data-pane="vod">${vod(v)}</div>`:''}
+   </main>`;
   return el}
 
 /* navegación */
@@ -742,7 +776,7 @@ go(VIEWS[0].id);
 function reportDir(){let p=decodeURIComponent(location.pathname);if(/^\/[A-Za-z]:/.test(p))p=p.slice(1);return p.replace(/[\/][^\/]*$/,'')}
 function initApp(){if(window.pywebview&&window.pywebview.api)document.querySelectorAll('[data-app]').forEach(b=>b.hidden=false)}
 window.addEventListener('pywebviewready',initApp);initApp();
-document.querySelector('.top').addEventListener('click',e=>{const b=e.target.closest('[data-app]');if(!b||!window.pywebview)return;const a=window.pywebview.api;
-  if(b.dataset.app==='home')a.home();else if(b.dataset.app==='folder')a.open_folder(reportDir());else a.export_report(reportDir())});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-app]');if(!b||!window.pywebview)return;const a=window.pywebview.api;
+  if(b.dataset.app==='home')a.home();else if(b.dataset.app==='progress')a.open_progress();else if(b.dataset.app==='folder')a.open_folder(reportDir());else a.export_report(reportDir())});
 </script>
 <script>{{REPLAYER}}</script></body></html>"""

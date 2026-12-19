@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import traceback
 from datetime import datetime
 from typing import Callable
 
@@ -11,7 +12,7 @@ from .analysis import analyze, combine, weapon_breakdown
 from .coaching import build_routine, diagnose
 from .coaching_tactics import category_scores, diagnose_tactics
 from .tactics import analyze_tactics, combine_tactics
-from .replay import build_map_layer, build_replay
+from .replay import build_map_layer, build_replay, build_rounds
 
 REPLAYS_PER_DEMO = 26
 from .demo_loader import Demo, descomprimir_si_hace_falta
@@ -116,6 +117,49 @@ def _make_replays(d, player, a, map_cache=None):
             rid = f"{d.map_name}_{m.key_tick or m.tick}_{m.kind}"
             a.replays[rid] = r
             m.replay = rid
+    try:
+        from .report import KIND
+        cats = {k: v[2] for k, v in KIND.items()}
+        rounds, data = build_rounds(d, player, a.moments, cats)
+        if rounds:
+            a.vod.append(dict(map=d.map_name, rounds=rounds))
+            a.vod_data.update(data)
+    except Exception:
+        pass
+
+
+def _issue_dict(i) -> dict:
+    return dict(key=i.key, title=i.title, severity=round(float(i.severity), 1), evidence=i.evidence, why=i.why,
+                fixes=list(i.fixes), drills=[dict(name=d.name, minutes=d.minutes, how=d.how) for d in i.drills],
+                moment_kinds=list(i.moment_kinds), category=i.category)
+
+
+def save_summary(out_dir: str, name: str, player: int, paths: list[str], per_match_full: list, views: list[dict]):
+    """resumen.json: una ficha por partida (fecha, resultado, métricas y fallos) para el apartado Progreso."""
+    mv = views[1:] if len(views) > 1 else views[:1]
+    matches = []
+    for k, ((nm, a, w, iss, tm, ct, gd), v) in enumerate(zip(per_match_full, mv)):
+        path = paths[k] if k < len(paths) else ""
+        try:
+            when = datetime.fromtimestamp(os.path.getmtime(path)).isoformat(timespec="minutes")
+        except OSError:
+            when = datetime.now().isoformat(timespec="minutes")
+        won, lost = a.score
+        kinds = {}
+        for m in a.moments:
+            kinds[m.kind] = kinds.get(m.kind, 0) + 1
+        t = v.get("tm") or {}
+        matches.append(dict(
+            demo=os.path.basename(path), date=when, map=a.map_name, name=nm, score=[won, lost],
+            res="W" if won > lost else "L" if lost > won else "D", rounds=a.rounds,
+            kills=a.kills, deaths=len(a.deaths), kpi=v.get("kpi"), cats=v.get("cats"), overall=v.get("overall"),
+            tm={k2: t.get(k2) for k2 in ("duels", "duel_win", "trade_opps", "trade_pct", "death_alone_untraded", "deaths",
+                                          "death_last_alive", "open_n", "open_win", "early_deaths", "nades_per_round", "clutch_n",
+                                          "clutch_win")},
+            issues=[_issue_dict(i) for i in (iss or [])], kinds=kinds))
+    data = dict(version=1, player=name, steamid=str(player), date=datetime.now().isoformat(timespec="minutes"), matches=matches)
+    with open(os.path.join(out_dir, "resumen.json"), "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
 
 
 def run(paths: list[str], player: int, out_dir: str, video: str | None = None, sync: list[str] | None = None,
@@ -123,7 +167,7 @@ def run(paths: list[str], player: int, out_dir: str, video: str | None = None, s
     """Analiza las demos y genera el informe. Devuelve un resumen (también se guarda en meta.json)."""
     p = progress or (lambda f, m: None)
     n = len(paths)
-    analyses, per_match, tactics, first_demo, errores = [], [], [], None, []
+    analyses, per_match, tactics, first_demo, errores, used = [], [], [], None, [], []
     name = str(player)
     for k, path in enumerate(paths):
         slot = 0.85 / n
@@ -149,6 +193,7 @@ def run(paths: list[str], player: int, out_dir: str, video: str | None = None, s
         _creep(p, start + slot * 0.97, start + slot, f"Preparando las repeticiones de {map_name(d.map_name)}…",
                lambda: _make_replays(d, player, a, map_cache))
         analyses.append(a)
+        used.append(path)
         nm = map_name(d.map_name)
         if any(x[0] == nm for x in per_match):
             nm += f" ({len(per_match) + 1})"
@@ -195,7 +240,11 @@ def run(paths: list[str], player: int, out_dir: str, video: str | None = None, s
         import pickle
         with open(os.environ["AIMCOACH_DUMP"], "wb") as fdump:
             pickle.dump((A, issues, good, routine, report, has_video, W, per_match_full, TM.metrics, cats), fdump)
-    render(A, issues, good, routine, report, has_video, W, per_match_full, TM.metrics, cats)
+    views, _ = render(A, issues, good, routine, report, has_video, W, per_match_full, TM.metrics, cats)
+    try:
+        save_summary(out_dir, name, player, used, per_match_full, views)
+    except Exception:
+        traceback.print_exc()
 
     meta = dict(
         player=name, steamid=str(player), date=datetime.now().isoformat(timespec="minutes"),

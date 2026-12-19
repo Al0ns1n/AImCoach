@@ -21,7 +21,7 @@ from pathlib import Path
 warnings.filterwarnings("ignore")
 
 APP_NAME = "AImCoach"
-VERSION = "1.3.2"
+VERSION = "1.5.0"
 FROZEN = getattr(sys, "frozen", False)
 RES_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))   # recursos (ui, assets)
 APP_DIR = Path(sys.executable).resolve().parent if FROZEN else Path(__file__).resolve().parent  # junto al .exe
@@ -288,6 +288,14 @@ class Api:
             self._window.load_url(file_url(rep))
             return True
         return False
+
+    def open_progress(self):
+        from aimcoach import progreso
+        st = load_settings()
+        data = progreso.build(str(ANALYSES), str(DATA), st.get("last_steamid"), st.get("last_player"))
+        out = progreso.render(data, str(DATA / "progreso.html"))
+        self._window.load_url(file_url(out))
+        return True
 
     def home(self):
         self._window.load_url(file_url(RES_DIR / "ui" / "app.html"))

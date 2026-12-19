@@ -13,6 +13,8 @@
 - **Movimiento:** counter-strafe, velocidad al disparar, cómo asomas (de lado, con W o saltando), re-peeks y muertes corriendo o recargando.
 - **Decisiones:** duelos de apertura, trades, muertes sin apoyo, granadas sin usar, flashes a compañeros, clutches y zonas del mapa donde pierdes más.
 - **Jugadas animadas:** cada fallo se puede ver en 2D desde arriba, con el minimapa calculado a partir de la partida, los 10 jugadores, disparos, granadas, tus teclas y tu velocidad.
+- **Progreso:** tu evolución día a día con todas las partidas que analizas (qué mejora, qué empeora, fallos que se repiten) y el plan de ejercicios calculado con tus partidas recientes.
+- **VOD ronda a ronda:** todas las rondas analizadas enteras, de la primera a la última, con tus fallos, kills y muerte marcados en la línea de tiempo; el vídeo se para en cada fallo.
 - **Plan de entreno:** una semana de rutina mecánica (unos 45 min al día) según tus fallos, con cada ejercicio explicado en una animación (bien y mal hecho).
 - **Modo Entreno:** analiza las demos que grabas entrenando (aim_botz, mapas del Workshop, partidas con bots o deathmatch), guarda cada sesión y te enseña si mejoras día a día y qué corregir de tu técnica.
 
@@ -31,6 +33,8 @@ Funciona con demos de Premier, matchmaking y FACEIT (`.dem`, `.dem.zst`, `.dem.g
 ![Semana de entreno](docs/capturas/6-semana-entreno.png)
 
 ![Ejercicios explicados con animaciones](docs/capturas/8-ejercicios-explicados.png)
+
+![VOD: cada ronda entera con los fallos marcados](docs/capturas/9-vod.png)
 
 ## Descargar
 

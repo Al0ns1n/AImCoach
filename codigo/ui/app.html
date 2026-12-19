@@ -141,12 +141,14 @@ h1{font-size:32px;font-weight:700;line-height:1.15;margin:0 0 6px}
 <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="1"/><path d="M16 10l5-3v10l-5-3"/></symbol>
 <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
 <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19h16M6 15l4-4 3 3 5-6"/></symbol>
 <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
 </defs></svg>
 
 <aside>
   <div class="brand"><div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 2h15.5L22 6.5V22H2z" fill="#1FCB6A"/><g stroke="#0E0E0E" stroke-width="1.9" fill="none"><circle cx="12" cy="12" r="5.6"/><path d="M12 4v4.2M12 15.8V20M4 12h4.2M15.8 12H20"/></g><circle cx="12" cy="12" r="1.1" fill="#0E0E0E"/></svg></div><div><b>AImCoach</b><span>Aim, movimiento y decisiones</span></div></div>
   <div class="newbtn"><button class="btn primary" id="newBtn"><svg class="ico sm"><use href="#i-plus"/></svg>Nuevo análisis</button></div>
+  <div class="newbtn" style="padding-top:0"><button class="btn" id="progBtn" style="width:100%;justify-content:center"><svg class="ico sm"><use href="#i-chart"/></svg>Progreso y ejercicios</button></div>
   <div class="hhead"><h3>Historial</h3><span id="hcount"></span></div>
   <div class="hist" id="hist"></div>
   <div class="foot" id="foot">v1.0</div>
@@ -364,6 +366,7 @@ $('#modes').addEventListener('click',e=>{const b=e.target.closest('button');if(b
 /* marcas del anillo */
 $('#ticks').innerHTML=Array.from({length:60},(_,i)=>{const a=i/60*2*Math.PI,r1=i%5?57:55;return `<line x1="${60+r1*Math.cos(a)}" y1="${60+r1*Math.sin(a)}" x2="${60+59*Math.cos(a)}" y2="${60+59*Math.sin(a)}"/>`}).join('');
 
+document.addEventListener('click',e=>{if(e.target.closest('#progBtn')&&API&&API.open_progress)API.open_progress()});
 async function boot(){API=window.pywebview.api;screen(1);await refreshHistory();loadRecent()}
 if(window.pywebview&&window.pywebview.api)boot();else window.addEventListener('pywebviewready',boot);
 </script></body></html>

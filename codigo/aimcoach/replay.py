@@ -410,3 +410,105 @@ def build_replay(demo: Demo, player: int, m) -> dict | None:
     return dict(kind=m.kind, title=m.title, detail=m.detail, map=demo.map_name, round=m.round,
                 me=str(player), enemy=str(m.enemy or ""), key=rel(key), n=len(ticks), fps=TICKRATE / STEP,
                 secs0=round(demo.secs_into_round(t0), 1), spd=spd, keys=keys, p=players, ev=ev, nades=nades, extra=extra)
+
+
+# ---------------------------------------------------------------- VOD: rondas completas
+VOD_STEP = 16          # 4 fotogramas por segundo (el reproductor interpola)
+_NADE_SKIP = ("grenade", "flashbang", "molotov", "decoy", "knife", "c4", "bayonet", "incgrenade")
+
+
+def build_rounds(demo: Demo, player: int, moments, cats: dict | None = None) -> tuple[list, dict]:
+    """Todas las rondas de la partida, de principio a fin, para el apartado VOD.
+    Devuelve (lista de rondas con su resumen, datos de cada ronda por id). Las posiciones van en deltas."""
+    cats = cats or {}
+    me = demo.p.get(player)
+    if me is None:
+        return [], {}
+    fz = [int(t) for t in demo.freeze_end_ticks if not demo.warmup[demo.idx(int(t))]]
+    ends = demo.round_ends
+    ends = [(int(t), str(w)) for t, w in zip(ends.tick, ends.winner.astype(str))
+            if not demo.warmup[demo.idx(int(t))]] if len(ends) else []
+    out, data, score = [], {}, [0, 0]
+    for k, start in enumerate(fz):
+        nxt = fz[k + 1] if k + 1 < len(fz) else demo.t1
+        end_t, winner = next(((t, w) for t, w in ends if start < t <= nxt), (None, ""))
+        t0, t1 = start, min((end_t + 2 * TICKRATE) if end_t else nxt, nxt, demo.t1)
+        ticks = list(range(t0, t1 + 1, VOD_STEP))
+        if len(ticks) < 8:
+            continue
+        ref = demo.idx(min(t0 + TICKRATE, t1))
+        team_me = me["team_num"][ref]
+        if team_me not in (2, 3):
+            continue
+        idx = [demo.idx(t) for t in ticks]
+        rnd = demo.round_of(min(t0 + TICKRATE, t1))
+        players = []
+        for sid, d in demo.p.items():
+            team = d["team_num"][ref]
+            if team not in (2, 3):
+                continue
+            xs = np.nan_to_num(d["X"][idx]).round().astype(int)
+            ys = np.nan_to_num(d["Y"][idx]).round().astype(int)
+            al = d["alive"][idx].astype(bool)
+            dead = int(np.argmax(~al)) if (~al).any() and al.any() else (-1 if al.any() else 0)
+            if dead > 0 and al[dead:].any():
+                dead = -1
+            players.append(dict(id=str(sid), n=demo.name_of(sid)[:16], t="T" if team == 2 else "CT",
+                                me=sid == player, mate=bool(team == team_me and sid != player),
+                                x=[int(xs[0])] + np.diff(xs).tolist(), y=[int(ys[0])] + np.diff(ys).tolist(),
+                                a=np.nan_to_num(d["yaw"][idx]).round().astype(int).tolist(), d=dead))
+        spd = []
+        for i in idx:
+            a = max(i - 3, 0)
+            v = math.hypot(me["X"][i] - me["X"][a], me["Y"][i] - me["Y"][a]) / ((i - a) / TICKRATE or 1)
+            spd.append(int(v) if v == v and v < 400 else 0)
+        keys = ["".join(c for c, kk in zip("WASD", ("FORWARD", "LEFT", "BACK", "RIGHT")) if me[kk][i]) +
+                ("⇧" if me["is_walking"][i] else "") for i in idx]
+        rel = lambda t: round((t - t0) / VOD_STEP, 2)
+        inwin = lambda df: df[(df.tick >= t0) & (df.tick <= t1)] if len(df) else df
+        ev, kills, dmg, death = [], 0, 0, None
+        for t, u, w in _evt(inwin(demo.fires), ["tick", "user_steamid", "weapon"]):
+            if not any(g in str(w) for g in _NADE_SKIP):
+                ev.append(["f", rel(t), str(int(u))])
+        for t, a, u, dm, hg in _evt(inwin(demo.hurts), ["tick", "attacker_steamid", "user_steamid", "dmg_health", "hitgroup"]):
+            ev.append(["h", rel(t), str(int(a)), str(int(u)), int(dm), str(hg)])
+            if int(a) == player and int(u) != player and int(u) in demo.p and demo.p[int(u)]["team_num"][ref] != team_me:
+                dmg += int(dm)
+        for t, a, u, w, hs in _evt(inwin(demo.deaths), ["tick", "attacker_steamid", "user_steamid", "weapon", "headshot"]):
+            ev.append(["k", rel(t), str(int(a)), str(int(u)), str(w), bool(hs)])
+            if int(a) == player and int(u) != player:
+                kills += 1
+            if int(u) == player and death is None:
+                death = dict(secs=round(demo.secs_into_round(int(t)), 1), by=demo.name_of(int(a))[:16] if int(a) in demo.p else "",
+                             w=str(w))
+        for t, u, bd in _evt(inwin(demo.blinds), ["tick", "user_steamid", "blind_duration"]):
+            if bd > 0.7:
+                ev.append(["b", rel(t), str(int(u)), round(float(bd), 1)])
+        for t, u in _evt(inwin(demo.reloads), ["tick", "user_steamid"]):
+            if int(u) == player:
+                ev.append(["r", rel(t), str(int(u))])
+        nades = []
+        for name, kind, life in (("smokegrenade_detonate", "smoke", SMOKE_LIFE), ("inferno_startburn", "fire", 7 * TICKRATE),
+                                 ("flashbang_detonate", "flash", TICKRATE // 2), ("hegrenade_detonate", "he", TICKRATE // 2)):
+            df = demo.extra_event(name)
+            if not len(df):
+                continue
+            for t, x, y in _evt(df[(df.tick >= t0 - life) & (df.tick <= t1)], ["tick", "x", "y"]):
+                nades.append([kind, rel(t), round(rel(t) + life / VOD_STEP, 1), round(float(x)), round(float(y))])
+        marks = []
+        for m in moments:
+            kt = int(m.key_tick or m.tick)
+            if t0 <= kt <= t1:
+                marks.append([rel(kt), m.kind, m.title, cats.get(m.kind, "Aim"), m.replay or ""])
+        marks.sort(key=lambda x: x[0])
+        mine = "T" if team_me == 2 else "CT"
+        res = "W" if winner == mine else "L" if winner in ("T", "CT") else ""
+        if res:
+            score[0 if res == "W" else 1] += 1
+        rid = f"{demo.map_name}_r{rnd}_{t0}"
+        data[rid] = dict(kind="round", map=demo.map_name, round=rnd, me=str(player), enemy="", key=-1, n=len(ticks),
+                         fps=TICKRATE / VOD_STEP, secs0=0.0, spd=spd, keys=keys, p=players, ev=ev, nades=nades, marks=marks,
+                         side=mine, res=res, end=rel(end_t) if end_t else None)
+        out.append(dict(id=rid, round=rnd, side=mine, res=res, score=list(score), kills=kills, dmg=dmg,
+                        death=death, marks=len(marks), cats=sorted({x[3] for x in marks})))
+    return out, data

@@ -132,6 +132,8 @@ class Analysis:
     damage: int = 0
     replays: dict = field(default_factory=dict)
     map_layers: dict = field(default_factory=dict)
+    vod: list = field(default_factory=list)        # [{map, rounds:[...]}] para el apartado VOD
+    vod_data: dict = field(default_factory=dict)
 
 
 def _wrap(d):
@@ -587,6 +589,8 @@ def combine(analyses: list[Analysis]) -> Analysis:
             C.hitgroups[k] = C.hitgroups.get(k, 0) + v
         C.moments += a.moments
         C.replays.update(a.replays)
+        C.vod += a.vod
+        C.vod_data.update(a.vod_data)
         for k, v in a.map_layers.items():
             C.map_layers.setdefault(k, v)
     _metrics(C)
